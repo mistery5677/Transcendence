@@ -422,11 +422,14 @@ export class GameService {
       const winnerColor: 'w' | 'b' = isWhiteLoser ? 'b' : 'w';
       const winnerId = isWhiteLoser ? game.playerB : game.playerW;
 
-      this.saveMatchResultSafely(
-        parseInt(game.playerW),
-        parseInt(game.playerB),
-        parseInt(winnerId),
-      );
+      // Friend games are unrated, like every other way they can end
+      if (game.mode === 'online') {
+        this.saveMatchResultSafely(
+          parseInt(game.playerW),
+          parseInt(game.playerB),
+          parseInt(winnerId),
+        );
+      }
 
       this.markAsFinished(gameId);
 

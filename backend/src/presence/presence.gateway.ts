@@ -89,7 +89,9 @@ export class PresenceGateway
         this.server?.emit('userStatusChanged', { userId, status: 'offline' });
         console.log(`[Presence] User ${user.username} fully disconnected.`);
         const activeMatch = this.gameService.findActiveGameByUserId(userId);
-        if (activeMatch && activeMatch.game.mode === 'online') {
+        // Only games against another person can be abandoned
+        const mode = activeMatch?.game.mode;
+        if (activeMatch && (mode === 'online' || mode === 'friend')) {
           const server = this.server;
           if (!server) return;
 
