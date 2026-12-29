@@ -8,7 +8,7 @@ import { GameService } from './game.service';
 import { MatchMakingService } from './matchmaking.service';
 import { GameGateway } from './game.gateway';
 import { MatchGateway } from './match.gateway';
-import { AchievementsService } from 'src/achievements/achievements.service';
+import { AchievementsModule } from 'src/achievements/achievements.module';
 
 @Module({
   imports: [
@@ -17,14 +17,9 @@ import { AchievementsService } from 'src/achievements/achievements.service';
     StockfishModule,
     forwardRef(() => PresenceModule),
     NotificationModule,
+    AchievementsModule,
   ],
-  providers: [
-    GameService,
-    MatchMakingService,
-    GameGateway,
-    MatchGateway,
-    AchievementsService,
-  ],
+  providers: [GameService, MatchMakingService, GameGateway, MatchGateway],
   exports: [GameService, MatchMakingService],
 })
 export class GameModule {}

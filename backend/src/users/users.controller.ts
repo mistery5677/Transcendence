@@ -20,7 +20,8 @@ import {
   Res,
   NotFoundException,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
+import type { AuthenticatedRequest } from 'src/auth/guard/auth.guard';
 import { JwtService } from '@nestjs/jwt';
 import {
   SESSION_COOKIE,
@@ -47,12 +48,6 @@ import {
   UpdateBoardThemeDto,
   UpdateBackgroundThemeDto,
 } from './dto/update-theme.dto';
-
-type AuthenticatedRequest = Request & {
-  user?: {
-    userId: string;
-  };
-};
 
 const MAX_DB_INT = 2_147_483_647;
 const AVATAR_MAX_SIZE_BYTES = 2 * 1024 * 1024;
@@ -152,7 +147,7 @@ export class UsersController {
 
     const avatarUrl = `/assets/avatars/uploaded/${filename}`;
 
-    return await this.usersService.updateAvatar(parseInt(userId), avatarUrl);
+    return await this.usersService.updateAvatar(userId, avatarUrl);
   }
 
   @UseGuards(AuthGuard)
@@ -163,9 +158,7 @@ export class UsersController {
     if (!userId) {
       return [];
     }
-    return await this.achievementsService.getUserUnlockedAchievements(
-      parseInt(userId),
-    );
+    return await this.achievementsService.getUserUnlockedAchievements(userId);
   }
 
   @UseGuards(AuthGuard)
@@ -181,7 +174,7 @@ export class UsersController {
     }
 
     const user = await this.usersService.changePassword(
-      parseInt(userId),
+      userId,
       dto.currentPassword,
       dto.newPassword,
     );
@@ -208,10 +201,7 @@ export class UsersController {
       throw new BadRequestException('Unauthorized');
     }
 
-    return await this.usersService.updateBoardTheme(
-      parseInt(userId),
-      dto.boardTheme,
-    );
+    return await this.usersService.updateBoardTheme(userId, dto.boardTheme);
   }
 
   @UseGuards(AuthGuard)
@@ -226,7 +216,7 @@ export class UsersController {
     }
 
     return await this.usersService.updateBackgroundTheme(
-      parseInt(userId),
+      userId,
       dto.backgroundTheme,
     );
   }
@@ -242,7 +232,7 @@ export class UsersController {
       throw new BadRequestException('Unauthorized');
     }
 
-    return await this.usersService.updateEmail(parseInt(userId), dto.email);
+    return await this.usersService.updateEmail(userId, dto.email);
   }
 
   @UseGuards(AuthGuard)
@@ -256,10 +246,7 @@ export class UsersController {
       throw new BadRequestException('Unauthorized');
     }
 
-    return await this.usersService.updateUsername(
-      parseInt(userId),
-      dto.username,
-    );
+    return await this.usersService.updateUsername(userId, dto.username);
   }
 
   @Get('opponent/:id')

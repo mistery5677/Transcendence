@@ -5,7 +5,6 @@ import { MatchesService } from 'src/matches/matches.service';
 import { v4 as uuidv4 } from 'uuid';
 import { PresenceService } from '../presence/presence.service';
 import {
-  ChessMoveDetails,
   CreateGameDto,
   GameInstance,
   GameModes,
@@ -133,7 +132,7 @@ export class GameService {
       color: userColor,
       opponentId: opponentId,
       fen: liveState?.fen ?? game.chess.fen(),
-      currentTurn: (liveState?.turn ?? game.chess.turn()) as 'w' | 'b',
+      currentTurn: liveState?.turn ?? game.chess.turn(),
       gameHistory: liveState?.gameHistory ?? game.chess.history(),
       mode: game.mode,
       whiteTimeLeft: liveState?.whiteTimeLeft ?? game.whiteTimeLeft,
@@ -165,7 +164,7 @@ export class GameService {
       level: level,
       playerW: playerWId,
       playerB: playerBId,
-      timeStamp: timeControl as '3 min' | '5 min' | '10 min',
+      timeStamp: timeControl,
       whiteTimeLeft: this.getTimeControlInSeconds(timeControl),
       blackTimeLeft: this.getTimeControlInSeconds(timeControl),
       lastMoveTimestamp: Date.now(),
@@ -204,9 +203,9 @@ export class GameService {
       this.armClock(gameId);
 
       return {
-        moveDetails: result as ChessMoveDetails,
+        moveDetails: result,
         fen: game.chess.fen(),
-        currentTurn: game.chess.turn() as 'w' | 'b',
+        currentTurn: game.chess.turn(),
         whiteTimeLeft: game.whiteTimeLeft,
         blackTimeLeft: game.blackTimeLeft,
       };
@@ -232,9 +231,9 @@ export class GameService {
     this.armClock(gameId);
 
     return {
-      moveDetails: moveResult as ChessMoveDetails,
+      moveDetails: moveResult,
       fen: game.chess.fen(),
-      currentTurn: game.chess.turn() as 'w' | 'b',
+      currentTurn: game.chess.turn(),
       whiteTimeLeft: game.whiteTimeLeft,
       blackTimeLeft: game.blackTimeLeft,
     };
@@ -251,7 +250,7 @@ export class GameService {
     let currentWTime = game.whiteTimeLeft;
     let currentBTime = game.blackTimeLeft;
 
-    if ((game.chess.turn() as 'w' | 'b') === 'w') {
+    if (game.chess.turn() === 'w') {
       currentWTime = Math.max(0, currentWTime - elapsedSeconds);
     } else {
       currentBTime = Math.max(0, currentBTime - elapsedSeconds);
@@ -411,8 +410,8 @@ export class GameService {
 
     if (game.disconnectTimeout) clearTimeout(game.disconnectTimeout);
 
-    console.log(
-      `[Game] Starting the final countDown for ${loserUserId} in Game ${gameId}`,
+    this.logger.log(
+      `Starting the final countDown for ${loserUserId} in Game ${gameId}`,
     );
 
     game.disconnectTimeout = setTimeout(() => {
@@ -440,8 +439,8 @@ export class GameService {
         },
       });
 
-      console.log(
-        `[Game] ${gameId} has finished by disconnection TimeOut of user ${loserUserId}`,
+      this.logger.log(
+        `${gameId} has finished by disconnection TimeOut of user ${loserUserId}`,
       );
 
       this.deleteGame(gameId);
@@ -453,9 +452,7 @@ export class GameService {
     if (game && game.disconnectTimeout) {
       clearTimeout(game.disconnectTimeout);
       game.disconnectTimeout = undefined;
-      console.log(
-        `[Game] Countdown has stopped ${gameId}. The player come back.`,
-      );
+      this.logger.log(`Countdown has stopped ${gameId}. The player come back.`);
     }
   }
 

@@ -12,3 +12,10 @@ export interface AuthenticatedSocket extends Socket {
     user?: SocketUser;
   };
 }
+
+// Sockets that passed WsMiddleware always carry their user
+export interface UserSocket extends AuthenticatedSocket {
+  data: {
+    user: SocketUser;
+  };
+}

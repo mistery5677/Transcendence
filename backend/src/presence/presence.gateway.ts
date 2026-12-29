@@ -5,7 +5,8 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Logger } from '@nestjs/common';
+import { Server } from 'socket.io';
 import { PresenceService } from './presence.service';
 import { JwtService } from '@nestjs/jwt';
 import { WsMiddleware } from '../auth/middleware/ws.middleware';
@@ -21,6 +22,7 @@ import { GATEWAY_OPTIONS } from 'src/common/allowed-origins';
 export class PresenceGateway
   implements OnGatewayConnection, OnGatewayInit, OnGatewayDisconnect
 {
+  private readonly logger = new Logger(PresenceGateway.name);
   @WebSocketServer() server?: Server;
   constructor(
     private readonly presenceService: PresenceService,
@@ -44,9 +46,7 @@ export class PresenceGateway
   handleConnection(client: AuthenticatedSocket) {
     const user = client.data.user;
     if (!user || !user.userId) {
-      console.error(
-        `[Presence] Connection rejected: User data missing in socket.data`,
-      );
+      this.logger.warn(`Connection rejected: User data missing in socket.data`);
       client.disconnect(true);
       return;
     }
@@ -69,9 +69,7 @@ export class PresenceGateway
       void client.join(activeMatch.gameId);
     }
 
-    console.log(
-      `[Presence] User:${userId} successfully connected, ${client.id}`,
-    );
+    this.logger.log(`User:${userId} successfully connected, ${client.id}`);
   }
 
   handleDisconnect(client: AuthenticatedSocket) {
@@ -91,7 +89,7 @@ export class PresenceGateway
 
       if (isRealDisconnect == true) {
         this.server?.emit('userStatusChanged', { userId, status: 'offline' });
-        console.log(`[Presence] User ${user.username} fully disconnected.`);
+        this.logger.log(`User ${user.username} fully disconnected.`);
         const activeMatch = this.gameService.findActiveGameByUserId(userId);
         // Only games against another person can be abandoned
         const mode = activeMatch?.game.mode;
@@ -104,12 +102,7 @@ export class PresenceGateway
             userId,
             server,
           );
-          console.log(activeMatch.gameId, 'before emit opponentDisconnected');
           server.to(activeMatch.gameId).emit('opponentDisconnected');
-        } else {
-          console.log(
-            `[Presence] Ignored old socket cleanup for user ${user.username}`,
-          );
         }
       }
     }, 1000);

@@ -2,23 +2,17 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Server } from 'socket.io';
 import { TimeControl } from './interfaces/gameLogic.interface';
 import { GameService } from './game.service';
-import {
+import type {
   AuthenticatedSocket,
-  SocketUser,
+  UserSocket,
 } from 'src/common/types/authenticated-socket.interface';
-
-interface QueueAuthenticatedSocket extends AuthenticatedSocket {
-  data: {
-    user: SocketUser;
-  };
-}
 
 type QueuePayload = {
   time?: TimeControl;
 };
 
 type QueueEntry = {
-  client: QueueAuthenticatedSocket;
+  client: UserSocket;
   time: TimeControl;
 };
 
@@ -29,11 +23,7 @@ export class MatchMakingService {
 
   constructor(private readonly gameService: GameService) {}
 
-  addToQueue(
-    client: QueueAuthenticatedSocket,
-    server: Server,
-    payload?: QueuePayload,
-  ) {
+  addToQueue(client: UserSocket, server: Server, payload?: QueuePayload) {
     const userId = client.data.user.userId;
     const selectedTime: TimeControl = payload?.time ?? '5 min';
 

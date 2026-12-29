@@ -34,12 +34,9 @@ export function NotificationBell() {
 
 	const handleInviteAction = async (notification: NotificationType, accept: boolean, e: React.MouseEvent) => {
 		e.stopPropagation();
-		const hostId = notification.payload?.senderId;
 		const notificationId = notification.id;
-		if (hostId) {
-			respondToGameInvite(hostId, accept, notificationId);
-			console.log("Sended as string ");
-		}
+		// The server finds the host from the stored invite
+		respondToGameInvite(accept, notificationId);
 
 		if (!notification.read) {
 			await markOneAsRead(notificationId);

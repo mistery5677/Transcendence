@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AchievementsService } from 'src/achievements/achievements.service';
@@ -11,6 +12,7 @@ import { NotificationService } from 'src/notification/notification.service';
 
 @Injectable()
 export class FriendRequestService {
+  private readonly logger = new Logger(FriendRequestService.name);
   constructor(
     private prisma: PrismaService,
     private achievementsService: AchievementsService,
@@ -85,7 +87,7 @@ export class FriendRequestService {
           },
         })
         .catch((err) => {
-          console.error('Failed to send friend request notification:', err);
+          this.logger.error('Failed to send friend request notification', err);
         });
     }
 

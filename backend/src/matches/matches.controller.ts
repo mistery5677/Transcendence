@@ -1,14 +1,9 @@
+import type { AuthenticatedRequest } from 'src/auth/guard/auth.guard';
 import { Controller, UseGuards, Get, Req, Param } from '@nestjs/common';
 import { Request } from 'express';
 import { AuthGuard } from 'src/auth/guard/auth.guard';
 import { MatchesService } from './matches.service';
 import { getUserMatchHistory } from './dto/getMatchHistory.dto';
-
-interface AuthenticatedRequest extends Request {
-  user: {
-    userId: number;
-  };
-}
 
 @Controller('matches')
 export class MatchesController {

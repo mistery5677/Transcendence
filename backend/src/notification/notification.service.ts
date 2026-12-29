@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Server } from 'socket.io';
 import { PrismaService } from 'src/prisma/prisma.service';
 
@@ -16,6 +16,7 @@ export interface NotificationPayload {
 
 @Injectable()
 export class NotificationService {
+  private readonly logger = new Logger(NotificationService.name);
   private server?: Server;
 
   constructor(private readonly prisma: PrismaService) {}
@@ -36,12 +37,8 @@ export class NotificationService {
         },
       });
 
-      console.log(`[Notification DB] Saved on database ${targetUserId}`);
-
       if (!this.server) {
-        console.warn(
-          '[NotificationService] Server instance not set yet. Live emit skipped.',
-        );
+        this.logger.warn('Server instance not set yet. Live emit skipped.');
         return savedNotification;
       }
 
@@ -52,13 +49,10 @@ export class NotificationService {
       };
 
       this.server.to(`user_${targetUserId}`).emit('notification', socketPacket);
-      console.log(
-        `[Notification Socket] Sent to user_${targetUserId}: ${data.title}`,
-      );
 
       return savedNotification;
     } catch (error) {
-      console.error('Error processing notifications:', error);
+      this.logger.error('Error processing notifications', error);
     }
   }
 

@@ -5,7 +5,8 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Logger } from '@nestjs/common';
+import { Server } from 'socket.io';
 import { MatchMakingService } from './matchmaking.service';
 import { GameService } from './game.service';
 import {
@@ -15,18 +16,7 @@ import {
 import { TimeControl } from './interfaces/gameLogic.interface';
 import { UsersService } from 'src/users/users.service';
 import { GATEWAY_OPTIONS } from 'src/common/allowed-origins';
-
-interface SocketUser {
-  userId: string;
-  username: string;
-  avatarUrl?: string;
-}
-
-interface AuthenticatedSocket extends Socket {
-  data: {
-    user: SocketUser;
-  };
-}
+import type { UserSocket } from 'src/common/types/authenticated-socket.interface';
 
 interface QueuePayload {
   time: TimeControl;
@@ -39,6 +29,7 @@ interface BotGamePayload {
 
 @WebSocketGateway(GATEWAY_OPTIONS)
 export class MatchGateway {
+  private readonly logger = new Logger(MatchGateway.name);
   @WebSocketServer()
   server!: Server;
 
@@ -51,12 +42,11 @@ export class MatchGateway {
 
   @SubscribeMessage('inviteToPlay')
   async handleInviteToPlay(
-    @ConnectedSocket() client: AuthenticatedSocket,
+    @ConnectedSocket() client: UserSocket,
     @MessageBody() body: { friendId: number },
   ) {
     if (!client.data.user) return;
 
-    console.log('inviteToPlay from backend');
     const targetFriendId = Number(body.friendId);
     const sender = client.data.user;
 
@@ -93,7 +83,7 @@ export class MatchGateway {
 
   @SubscribeMessage('respondToGameInvite')
   async handleRespondToInvite(
-    @ConnectedSocket() client: AuthenticatedSocket,
+    @ConnectedSocket() client: UserSocket,
     @MessageBody()
     body: { accept: boolean; notificationId: string },
   ) {
@@ -118,8 +108,8 @@ export class MatchGateway {
       return { error: 'Invalid invite' };
     }
 
-    console.log(
-      `[RespondToInvite] User ${receiverId} responded ${accept ? 'ACCEPT' : 'REJECT'} to host ${hostId}`,
+    this.logger.log(
+      `User ${receiverId} responded ${accept ? 'ACCEPT' : 'REJECT'} to host ${hostId}`,
     );
 
     if (!accept) {
@@ -138,7 +128,7 @@ export class MatchGateway {
       });
 
       void client.join(gameId);
-      console.log('Game by invitation created', gameId);
+      this.logger.log('Game by invitation created', gameId);
 
       this.server.in(`user_${hostId}`).socketsJoin(gameId);
 
@@ -163,14 +153,14 @@ export class MatchGateway {
 
       return { success: true, status: 'STARTED', gameId };
     } catch (error) {
-      console.error('Error starting match:', error);
+      this.logger.error('Error starting match', error);
       return { error: `Match couldn't started ` };
     }
   }
 
   @SubscribeMessage('joinQueue')
   handleJoinQueue(
-    @ConnectedSocket() client: AuthenticatedSocket,
+    @ConnectedSocket() client: UserSocket,
     @MessageBody() payload?: QueuePayload,
   ) {
     this.matchMakingService.addToQueue(client, this.server, payload);
@@ -178,7 +168,7 @@ export class MatchGateway {
 
   @SubscribeMessage('startBotGame')
   handleStartBot(
-    @ConnectedSocket() client: AuthenticatedSocket,
+    @ConnectedSocket() client: UserSocket,
     @MessageBody() payload: BotGamePayload,
   ) {
     const userId = client.data.user.userId;
@@ -200,7 +190,7 @@ export class MatchGateway {
 
   @SubscribeMessage('startAIGame')
   handleStartAI(
-    @ConnectedSocket() client: AuthenticatedSocket,
+    @ConnectedSocket() client: UserSocket,
     @MessageBody() payload: BotGamePayload,
   ) {
     const userId = client.data.user.userId;
@@ -225,7 +215,7 @@ export class MatchGateway {
   }
 
   @SubscribeMessage('checkActiveGame')
-  handleCheckActiveGame(@ConnectedSocket() client: AuthenticatedSocket) {
+  handleCheckActiveGame(@ConnectedSocket() client: UserSocket) {
     const userId = client.data.user.userId;
 
     if (!userId) {
@@ -235,13 +225,12 @@ export class MatchGateway {
 
     const activeMatch = this.gameService.findActiveGameByUserId(userId);
     if (!activeMatch) {
-      console.log(`[Game] No active game for user ${userId}.`);
       client.emit(`noActiveGame`);
       return;
     }
 
     const { gameId, game } = activeMatch;
-    console.log(`[Reconnection] User ${userId} has an active game ${gameId}`);
+    this.logger.log(`User ${userId} has an active game ${gameId}`);
     void client.join(gameId);
 
     const gameState = this.gameService.buildGameStatePayload(
@@ -254,7 +243,7 @@ export class MatchGateway {
 
   //do spectator
   @SubscribeMessage('listActiveGames')
-  async handleListActiveGames(@ConnectedSocket() client: AuthenticatedSocket) {
+  async handleListActiveGames(@ConnectedSocket() client: UserSocket) {
     const activeGames = await this.gameService.listActiveGames();
     client.emit('activeGames', activeGames);
   }

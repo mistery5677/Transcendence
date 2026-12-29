@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from 'src/auth/guard/auth.guard';
 import {
   BadRequestException,
   Controller,
@@ -11,12 +12,6 @@ import {
 import { Request } from 'express';
 import { AuthGuard } from 'src/auth/guard/auth.guard';
 import { NotificationService } from './notification.service';
-
-interface AuthenticatedRequest extends Request {
-  user: {
-    userId: string | number;
-  };
-}
 
 @Controller('notification')
 @UseGuards(AuthGuard)

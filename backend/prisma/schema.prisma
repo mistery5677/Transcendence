@@ -36,7 +36,6 @@ model user {
     id       Int     @id @default(autoincrement())
     email    String  @unique
     name     String?
-    nickname String?
     username String  @unique // Means that we only have one username with that specific name
     password String //Save a encrypted password
     // Bumped on password change/reset; JWTs carrying an older value are rejected
@@ -68,7 +67,6 @@ model user {
     receivedMessages PrivateMessage[] @relation("ReceivedMessages")
 
     notification Notification[] @relation("UserNotifications")
-    scoreId      Int?
     // passwordResetTokenId String?
 
 }

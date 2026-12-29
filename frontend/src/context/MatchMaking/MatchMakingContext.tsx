@@ -21,13 +21,12 @@ export const MatchMakingProvider = ({ children }: { children: React.ReactNode })
 		}
 	};
 
-	const respondToGameInvite = (hostId: string, accept: boolean, notificationId: string) => {
+	const respondToGameInvite = (accept: boolean, notificationId: string) => {
 		if (!socket || !hasUser) return;
 
-		console.log(`[Matchmaking] Responding to invite from ${hostId}: ${accept ? "ACCEPT" : "REJECT"}`);
+		console.log(`[Matchmaking] Responding to invite ${notificationId}: ${accept ? "ACCEPT" : "REJECT"}`);
 
 		socket.emit("respondToGameInvite", {
-			hostId,
 			accept,
 			notificationId,
 		});

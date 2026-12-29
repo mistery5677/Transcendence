@@ -6,7 +6,8 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Logger } from '@nestjs/common';
+import { Server } from 'socket.io';
 import { GameService } from './game.service';
 import { StockfishService } from 'src/stockfish/stockfish.service';
 import { AchievementsService } from 'src/achievements/achievements.service';
@@ -19,20 +20,11 @@ import {
   ServerToClientEvents,
 } from './dtos/gameEvents.dtos';
 import { GATEWAY_OPTIONS } from 'src/common/allowed-origins';
-
-interface SocketUser {
-  userId: string;
-  username: string;
-}
-
-interface AuthenticatedSocket extends Socket {
-  data: {
-    user?: SocketUser;
-  };
-}
+import type { AuthenticatedSocket } from 'src/common/types/authenticated-socket.interface';
 
 @WebSocketGateway(GATEWAY_OPTIONS)
 export class GameGateway implements OnGatewayInit {
+  private readonly logger = new Logger(GameGateway.name);
   @WebSocketServer()
   server!: Server<any, ServerToClientEvents>;
 
@@ -46,7 +38,6 @@ export class GameGateway implements OnGatewayInit {
     // Games that end on time (no move, no client report) are announced here
     this.gameService.setClockExpiredHandler((gameId, result) => {
       this.server.to(gameId).emit('gameOver', { gameOver: result });
-      void this.checkAchievements(gameId, result.winnerId);
     });
   }
 
@@ -124,7 +115,7 @@ export class GameGateway implements OnGatewayInit {
       aiMove = await this.stockfishAI.getBestMove(game.chess.fen(), game.level);
     } catch (error) {
       // Keep the game going with a random move rather than leaving it stuck
-      console.error(`[AI] Stockfish failed in game ${gameId}:`, error);
+      this.logger.error(`Stockfish failed in game ${gameId}`, error);
       const fallback = this.gameService.generateBotMove(gameId);
       if (fallback) this.processGameState(gameId, fallback);
       return;
@@ -182,7 +173,6 @@ export class GameGateway implements OnGatewayInit {
     );
     if (result) {
       this.server.to(data.gameId).emit('gameOver', { gameOver: result });
-      void this.checkAchievements(data.gameId, result.winnerId);
     }
   }
 
@@ -274,7 +264,7 @@ export class GameGateway implements OnGatewayInit {
     if (!game || !client.data.user) return;
 
     const userId = client.data.user.userId;
-    const currentTurn = game.chess.turn() as 'w' | 'b';
+    const currentTurn = game.chess.turn();
     const expectedPlayerId = currentTurn === 'w' ? game.playerW : game.playerB;
 
     if (userId !== expectedPlayerId) {
@@ -314,7 +304,6 @@ export class GameGateway implements OnGatewayInit {
 
     if (result) {
       this.server.to(data.gameId).emit('gameOver', { gameOver: result });
-      void this.checkAchievements(data.gameId, result.winnerId);
     }
   }
 
@@ -324,7 +313,7 @@ export class GameGateway implements OnGatewayInit {
     this.server.to(gameId).emit('move', {
       move: moveData.moveDetails,
       fen: game.chess.fen(),
-      currentTurn: game.chess.turn() as 'w' | 'b',
+      currentTurn: game.chess.turn(),
       gameHistory: game.chess.history(),
       whiteTimeLeft: moveData.whiteTimeLeft,
       blackTimeLeft: moveData.blackTimeLeft,
@@ -336,25 +325,6 @@ export class GameGateway implements OnGatewayInit {
       return true;
     }
     return false;
-  }
-
-  // Check if we already have that achievement
-  private async checkAchievements(gameId: string, winnerId?: number | null) {
-    if (!winnerId) return;
-
-    try {
-      const newAchievement =
-        await this.achievementsService.checkFirstWin(winnerId);
-
-      if (newAchievement) {
-        this.server.to(gameId).emit('achievementUnlocked', {
-          winnerId: winnerId,
-          achievement: newAchievement,
-        });
-      }
-    } catch (error) {
-      console.error('Error to register the achievement: ', error);
-    }
   }
 
   // Request when we want to check our achievements

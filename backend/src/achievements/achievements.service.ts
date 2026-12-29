@@ -1,57 +1,38 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class AchievementsService {
+  private readonly logger = new Logger(AchievementsService.name);
+
   constructor(private prisma: PrismaService) {}
 
-  // Check to enable the achievement of the first win
+  // Grants FIRST_WIN once the user has at least one recorded win. Called by
+  // MatchesService after the match is saved, so the new win is counted.
   async checkFirstWin(userId: number) {
     try {
-      console.log(
-        `[BACKEND - FIM DE JOGO] A verificar FIRST_WIN para o user: ${userId}`,
-      );
-      const alreadyHas = await this.prisma.userAchievement.findUnique({
-        where: {
-          userId_achievementId: { userId, achievementId: 'FIRST_WIN' },
-        },
-      });
-      console.log(
-        `[BACKEND] O utilizador já tem a medalha?`,
-        alreadyHas ? 'Sim' : 'Não',
-      );
-      if (alreadyHas) return null;
-
       const totalWins = await this.prisma.matchHistory.count({
-        where: {
-          result: `WINNER_ID_${userId}`,
-        },
+        where: { result: `WINNER_ID_${userId}` },
       });
+      if (totalWins < 1) return null;
 
-      if (totalWins === 1) {
-        console.log(
-          `[BACKEND] 🏆 A GRAVAR NOVA MEDALHA PARA O USER ${userId}!`,
-        );
-        await this.prisma.userAchievement.create({
-          data: {
-            userId: userId,
-            achievementId: 'FIRST_WIN',
-          },
-        });
-        console.log(
-          `[BACKEND] Total de vitórias encontradas na tabela MatchHistory: ${totalWins}`,
-        );
-        return {
-          id: 'FIRST_WIN',
-          title: 'First Blood!',
-          description: 'Ganha a tua primeira partida de xadrez online.',
-          icon: '🥇',
-        };
-      }
+      // skipDuplicates makes the grant idempotent: count is 0 if the user
+      // already had it, even when two wins are saved at the same time
+      const { count } = await this.prisma.userAchievement.createMany({
+        data: { userId, achievementId: 'FIRST_WIN' },
+        skipDuplicates: true,
+      });
+      if (count === 0) return null;
 
-      return null;
+      this.logger.log(`User ${userId} unlocked FIRST_WIN`);
+      return {
+        id: 'FIRST_WIN',
+        title: 'First Blood!',
+        description: 'Win your first match in online mode.',
+        icon: '🥇',
+      };
     } catch (error) {
-      console.error('Erro no verificar a primeira vitoria: ', error);
+      this.logger.error('Failed to check the first win achievement', error);
       return null;
     }
   }
@@ -76,12 +57,8 @@ export class AchievementsService {
         },
       });
 
-      console.log(`[BACKEND] The user ${userId} have ${totalFriends} friends.`);
-
       if (totalFriends > 0) {
-        console.log(
-          `[BACKEND] 👋 Saving the first friend achievement ${userId}!`,
-        );
+        this.logger.log(`👋 Saving the first friend achievement ${userId}!`);
         await this.prisma.userAchievement.create({
           data: {
             userId: userId,
@@ -99,7 +76,7 @@ export class AchievementsService {
 
       return null;
     } catch (error) {
-      console.error('Failed to check the first friend achievement:', error);
+      this.logger.error('Failed to check the first friend achievement', error);
       return null;
     }
   }
@@ -120,7 +97,7 @@ export class AchievementsService {
       if (alreadyHas) return null;
 
       // Save the stats if you achieved the elo for the first time
-      console.log(`[BACKEND] ⚔️ The user ${userId} got grand master`);
+      this.logger.log(`The user ${userId} got grand master`);
       await this.prisma.userAchievement.create({
         data: {
           userId: userId,
@@ -135,7 +112,7 @@ export class AchievementsService {
         icon: '⚔️',
       };
     } catch (error) {
-      console.error('Failed to check grand master:', error);
+      this.logger.error('Failed to check grand master', error);
       return null;
     }
   }
@@ -149,7 +126,7 @@ export class AchievementsService {
 
       return records.map((record) => record.achievementId);
     } catch (error) {
-      console.error('Failed to get the achievements:', error);
+      this.logger.error('Failed to get the achievements', error);
       return [];
     }
   }

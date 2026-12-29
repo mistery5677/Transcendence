@@ -5,6 +5,7 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
+import { Logger } from '@nestjs/common';
 import { Server } from 'socket.io';
 import { GameService } from '../game/game.service';
 import { ChatService } from './chat.service';
@@ -17,6 +18,7 @@ const MAX_ROOM_HISTORY = 100;
 
 @WebSocketGateway(GATEWAY_OPTIONS)
 export class ChatGateway {
+  private readonly logger = new Logger(ChatGateway.name);
   @WebSocketServer() server?: Server;
 
   constructor(
@@ -126,7 +128,7 @@ export class ChatGateway {
         ?.to(`user_${fromUserId}`)
         .emit('receivePrivateMessage', messagePayload);
     } catch (error) {
-      console.error('Error on dataPersistence of the message:', error);
+      this.logger.error('Error on dataPersistence of the message', error);
       client.emit('error', { message: "Couldn't send the message" });
     }
   }

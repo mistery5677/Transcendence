@@ -107,6 +107,11 @@ export class MatchesService {
         currentWinStreak: 0,
       },
     });
+    // ELO never goes below 0
+    await this.prisma.score.updateMany({
+      where: { userId: loserId, elo: { lt: 0 } },
+      data: { elo: 0 },
+    });
   }
 
   private async updateBestElo(
@@ -115,10 +120,6 @@ export class MatchesService {
     bestElo: number,
   ) {
     if (currentElo <= bestElo) return;
-
-    console.log(
-      `Updating bestElo for user ${userId} from ${bestElo} to ${currentElo}`,
-    );
 
     await this.prisma.score.update({
       where: { userId },
@@ -131,10 +132,6 @@ export class MatchesService {
     bestStreak: number,
   ): Promise<void> {
     if (currentStreak <= bestStreak) return;
-
-    console.log(
-      `New record! Updating bestWinStreak for user ${userId} from ${bestStreak} to ${currentStreak}`,
-    );
 
     await this.prisma.score.update({
       where: { userId },

@@ -1,5 +1,6 @@
 import {
-  ForbiddenException,
+  BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -111,7 +112,7 @@ export class UsersService {
 
     // !For now
     if (boardTheme < 1 || boardTheme > 3)
-      throw new ForbiddenException("Theme with that index doesn't exist");
+      throw new BadRequestException("Theme with that index doesn't exist");
 
     return await this.prisma.user.update({
       where: { id: userId },
@@ -127,7 +128,7 @@ export class UsersService {
 
     // !For now
     if (backgroundTheme < 1 || backgroundTheme > 5)
-      throw new ForbiddenException("Theme with that index doesn't exist");
+      throw new BadRequestException("Theme with that index doesn't exist");
 
     return await this.prisma.user.update({
       where: { id: userId },
@@ -144,7 +145,7 @@ export class UsersService {
     const existingUser = await this.findOneByUsername(newUsername);
 
     if (existingUser && existingUser.id !== user.id) {
-      throw new ForbiddenException('Username already on use');
+      throw new ConflictException('Username already in use');
     }
 
     return await this.prisma.user.update({
@@ -163,7 +164,7 @@ export class UsersService {
     const existingUser = await this.findOneByEmail(newEmail);
 
     if (existingUser && existingUser.id !== user.id) {
-      throw new ForbiddenException('Email already on use');
+      throw new ConflictException('Email already in use');
     }
 
     return await this.prisma.user.update({

@@ -14,7 +14,6 @@ export const WsMiddleware = (
     const token = parse(cookies)[SESSION_COOKIE];
 
     if (!token) {
-      console.log('User not Logged In');
       next(new Error('Unauthorized'));
       return;
     }

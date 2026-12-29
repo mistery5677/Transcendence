@@ -46,10 +46,21 @@ export class ChatService {
   }
 
   async getActiveChats(userId: number): Promise<ActiveChatSummary[]> {
+    // Only the latest message of each conversation is needed, so Postgres picks
+    // one per partner (DISTINCT ON) instead of loading the whole history
+    const latest = await this.prismaService.$queryRaw<{ id: number }[]>`
+      SELECT DISTINCT ON (partner_id) id
+      FROM (
+        SELECT id, "createdAt",
+               CASE WHEN "fromId" = ${userId} THEN "toId" ELSE "fromId" END AS partner_id
+        FROM "PrivateMessage"
+        WHERE "fromId" = ${userId} OR "toId" = ${userId}
+      ) AS conversation
+      ORDER BY partner_id, "createdAt" DESC, id DESC
+    `;
+
     const messages = await this.prismaService.privateMessage.findMany({
-      where: {
-        OR: [{ fromId: userId }, { toId: userId }],
-      },
+      where: { id: { in: latest.map((row) => row.id) } },
       orderBy: {
         createdAt: 'desc',
       },

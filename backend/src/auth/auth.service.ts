@@ -45,7 +45,6 @@ export class AuthService {
     const isMatch = await bcryptjs.compare(loginDto.password, user.password);
 
     if (!isMatch) {
-      console.log('Wrong Password');
       throw new UnauthorizedException('Invalid Credentials');
     }
 

@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from 'src/auth/guard/auth.guard';
 import {
   Controller,
   Get,
@@ -11,12 +12,6 @@ import { Request } from 'express';
 import { AuthGuard } from 'src/auth/guard/auth.guard';
 import { ChatService } from './chat.service';
 import { ActiveChatSummary } from './chat.types';
-
-interface AuthenticatedRequest extends Request {
-  user: {
-    userId: string | number;
-  };
-}
 
 @Controller('chat')
 export class ChatController {
