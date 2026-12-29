@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Chess } from 'chess.js';
 import { Server } from 'socket.io';
 import { MatchesService } from 'src/matches/matches.service';
@@ -32,6 +32,7 @@ export interface ActiveGameSummary {
 
 @Injectable()
 export class GameService {
+  private readonly logger = new Logger(GameService.name);
   private games = new Map<string, GameInstance>();
   private readonly ABANDON_TIME = 60000;
   constructor(
@@ -39,6 +40,24 @@ export class GameService {
     private readonly presenceService: PresenceService,
     private readonly usersService: UsersService,
   ) {}
+
+  // Saving runs in the background so the game can end immediately, but a
+  // rejected promise left unhandled would make Node exit and take the whole
+  // server down, so failures are logged instead.
+  private saveMatchResultSafely(
+    playerWId: number,
+    playerBId: number,
+    winnerId: number | null,
+  ) {
+    this.matchesService
+      .saveMatchResult(playerWId, playerBId, winnerId)
+      .catch((error: unknown) => {
+        this.logger.error(
+          `Failed to save match result (W:${playerWId} B:${playerBId} winner:${winnerId})`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
+  }
 
   private getTimeControlInSeconds(timeControl: string): number {
     const timeMap: Record<string, number> = {
@@ -232,7 +251,7 @@ export class GameService {
     if (winnerColor === 'b') winnerId = parseInt(game.playerB);
 
     if (game.mode === 'online') {
-      void this.matchesService.saveMatchResult(
+      this.saveMatchResultSafely(
         parseInt(game.playerW),
         parseInt(game.playerB),
         winnerId,
@@ -255,7 +274,7 @@ export class GameService {
     const winnerId = winnerColor === 'w' ? game.playerW : game.playerB;
 
     if (game.mode === 'online') {
-      void this.matchesService.saveMatchResult(
+      this.saveMatchResultSafely(
         parseInt(game.playerW),
         parseInt(game.playerB),
         parseInt(winnerId),
@@ -270,7 +289,7 @@ export class GameService {
     if (!game) return null;
 
     if (game.mode === 'online') {
-      void this.matchesService.saveMatchResult(
+      this.saveMatchResultSafely(
         parseInt(game.playerW),
         parseInt(game.playerB),
         null,
@@ -292,7 +311,7 @@ export class GameService {
 
     // Save the match history
     if (game.mode === 'online') {
-      void this.matchesService.saveMatchResult(
+      this.saveMatchResultSafely(
         parseInt(game.playerW),
         parseInt(game.playerB),
         parseInt(winnerId),
@@ -349,7 +368,7 @@ export class GameService {
       const winnerColor: 'w' | 'b' = isWhiteLoser ? 'b' : 'w';
       const winnerId = isWhiteLoser ? game.playerB : game.playerW;
 
-      void this.matchesService.saveMatchResult(
+      this.saveMatchResultSafely(
         parseInt(game.playerW),
         parseInt(game.playerB),
         parseInt(winnerId),
