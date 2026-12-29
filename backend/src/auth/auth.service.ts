@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { UsersService } from 'src/users/users.service';
@@ -22,6 +23,8 @@ const DEFAULT_AVATARS = [
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -85,16 +88,27 @@ export class AuthService {
   async forgotPassword(email: string): Promise<{ message: string }> {
     const user = await this.usersService.findOneByEmail(email);
 
+    // The response must be identical whether the account exists or not, so
+    // the email is sent in the background: an SMTP failure (or the extra time
+    // sending takes) would otherwise reveal which emails are registered.
     if (user) {
-      const token = await this.passwordResetService.createToken(user.id);
-
-      await this.mailService.sendResetPasswordEmail(user.email, token);
+      this.sendResetEmail(user.id, user.email).catch((error: unknown) => {
+        this.logger.error(
+          `Failed to send password reset email to user ${user.id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
     }
 
     return {
       message:
         'If an account exists for this email, a password reset link has been sent.',
     };
+  }
+
+  private async sendResetEmail(userId: number, email: string) {
+    const token = await this.passwordResetService.createToken(userId);
+    await this.mailService.sendResetPasswordEmail(email, token);
   }
 
   async resetPassword(
@@ -115,7 +129,7 @@ export class AuthService {
     await this.passwordResetService.deleteToken(resetToken.userId);
 
     return {
-      message: 'Password updated Successfuly.',
+      message: 'Password updated Successfully.',
     };
   }
 
