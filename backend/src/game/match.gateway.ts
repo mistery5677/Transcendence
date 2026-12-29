@@ -13,6 +13,7 @@ import {
   NotificationService,
 } from '../notification/notification.service';
 import { TimeControl } from './interfaces/gameLogic.interface';
+import { UsersService } from 'src/users/users.service';
 
 interface SocketUser {
   userId: string;
@@ -44,6 +45,7 @@ export class MatchGateway {
     private readonly matchMakingService: MatchMakingService,
     private readonly gameService: GameService,
     private readonly notificationService: NotificationService,
+    private readonly usersService: UsersService,
   ) {}
 
   @SubscribeMessage('inviteToPlay')
@@ -58,6 +60,14 @@ export class MatchGateway {
     const sender = client.data.user;
 
     const senderId = Number(sender.userId);
+    if (
+      !Number.isInteger(targetFriendId) ||
+      !(await this.usersService.areFriends(senderId, targetFriendId))
+    ) {
+      client.emit('error', { message: 'You can only invite your friends.' });
+      return { error: 'Not friends' };
+    }
+
     const senderName = sender.username;
     const senderAvatarUrl = sender.avatarUrl;
 
@@ -84,24 +94,32 @@ export class MatchGateway {
   async handleRespondToInvite(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody()
-    body: { hostId: string; accept: boolean; notificationId: string },
+    body: { accept: boolean; notificationId: string },
   ) {
     const receiver = client.data.user;
     if (!receiver) return { error: 'No authorized' };
 
     const receiverId = receiver.userId;
-    const { hostId, accept, notificationId } = body;
+    const { notificationId } = body;
+    const accept = body.accept === true;
+    if (typeof notificationId !== 'string' || !notificationId) {
+      return { error: 'Invalid invite' };
+    }
+
+    // The host comes from the stored invite, never from the client
+    const hostId = await this.notificationService.consumeMatchInvite(
+      Number(receiverId),
+      notificationId,
+      accept,
+    );
+    if (!hostId) {
+      client.emit('error', { message: 'This invite is no longer valid.' });
+      return { error: 'Invalid invite' };
+    }
 
     console.log(
       `[RespondToInvite] User ${receiverId} responded ${accept ? 'ACCEPT' : 'REJECT'} to host ${hostId}`,
     );
-
-    if (notificationId) {
-      await this.notificationService.markAsRead(
-        Number(receiverId),
-        notificationId,
-      );
-    }
 
     if (!accept) {
       this.server.to(`user_${hostId}`).emit('inviteRejected', {

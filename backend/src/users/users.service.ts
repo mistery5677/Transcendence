@@ -275,6 +275,22 @@ export class UsersService {
       },
     });
   }
+  // Lives here rather than in FriendRequestService so GameModule can use it
+  // without a circular import (FriendRequest -> Presence -> Game)
+  async areFriends(userId: number, otherId: number): Promise<boolean> {
+    const relation = await this.prisma.friendRequest.findFirst({
+      where: {
+        status: 'ACCEPTED',
+        OR: [
+          { senderId: userId, receiverId: otherId },
+          { senderId: otherId, receiverId: userId },
+        ],
+      },
+      select: { id: true },
+    });
+    return relation !== null;
+  }
+
   async findByIds(ids: number[]) {
     if (ids.length === 0) return [];
 

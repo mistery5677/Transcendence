@@ -2,6 +2,9 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Server } from 'socket.io';
 import { PrismaService } from 'src/prisma/prisma.service';
 
+// A match invite can only be accepted within an hour of being sent
+const MATCH_INVITE_TTL_MS = 60 * 60 * 1000;
+
 export type NotificationType = 'matchInvite' | 'system' | 'friendRequest';
 
 export interface NotificationPayload {
@@ -104,10 +107,47 @@ export class NotificationService {
     return this.prisma.notification.updateMany({
       where: {
         id: notificationId,
+        userId,
         read: false,
       },
       data: { read: true },
     });
+  }
+
+  // Marks a pending match invite addressed to `receiverId` as answered and
+  // returns the host who sent it. Returns null if there is no such pending,
+  // unexpired invite, so a client cannot start a game by naming any host.
+  async consumeMatchInvite(
+    receiverId: number,
+    notificationId: string,
+    accepted: boolean,
+  ): Promise<string | null> {
+    const invite = await this.prisma.notification.findFirst({
+      where: {
+        id: notificationId,
+        userId: receiverId,
+        type: 'matchInvite',
+        createdAt: { gte: new Date(Date.now() - MATCH_INVITE_TTL_MS) },
+      },
+    });
+    const payload = invite?.payload as Record<string, unknown> | null;
+    const hostId = payload?.senderId;
+    if (!invite || typeof hostId !== 'string' || payload?.action !== 'PENDING')
+      return null;
+
+    // Conditional update so a double click cannot answer the same invite twice
+    const { count } = await this.prisma.notification.updateMany({
+      where: {
+        id: invite.id,
+        payload: { path: ['action'], equals: 'PENDING' },
+      },
+      data: {
+        read: true,
+        payload: { ...payload, action: accepted ? 'ACCEPTED' : 'REJECTED' },
+      },
+    });
+
+    return count === 1 ? hostId : null;
   }
 
   async deleteAll(userId: number) {
