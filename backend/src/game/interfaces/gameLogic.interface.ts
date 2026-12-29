@@ -42,6 +42,10 @@ export interface GameInstance {
   disconnectTimeout?: NodeJS.Timeout;
   cleanupTimeout?: NodeJS.Timeout;
 
+  // userId of the player with a pending offer, so only the opponent can accept it
+  drawOfferedBy?: string;
+  rematchOfferedBy?: string;
+
   // Timer variables
   timeStamp: TimeControl; // Time when the game started
   whiteTimeLeft: number;

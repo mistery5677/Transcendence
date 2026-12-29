@@ -72,6 +72,39 @@ export class GameGateway {
     return game;
   }
 
+  // A rematch only makes sense once the current game is over
+  private validateFinishedGame(
+    client: AuthenticatedSocket,
+    gameId: string,
+  ): GameInstance | null {
+    const game = this.validatePlayerAndGetGame(client, gameId);
+    if (game && !game.isFinished) {
+      client.emit('error', { message: 'This game is still being played.' });
+      return null;
+    }
+    return game;
+  }
+
+  // A response is only valid if the other player made the offer. Against the
+  // bot or Stockfish there is no other player, so the proposer answers it.
+  private takePendingOffer(
+    client: AuthenticatedSocket,
+    game: GameInstance,
+    offer: 'drawOfferedBy' | 'rematchOfferedBy',
+  ): boolean {
+    const offeredBy = game[offer];
+    const userId = client.data.user?.userId;
+    const hasOpponent = game.mode === 'online' || game.mode === 'friend';
+
+    if (!offeredBy || (hasOpponent && offeredBy === userId)) {
+      client.emit('error', { message: 'There is no offer to respond to.' });
+      return false;
+    }
+
+    game[offer] = undefined;
+    return true;
+  }
+
   private async executeAiMove(gameId: string): Promise<void> {
     const game = this.gameService.getGame(gameId);
     if (!game || game.chess.isGameOver()) return;
@@ -147,8 +180,9 @@ export class GameGateway {
     @MessageBody() data: GameIdDto,
   ) {
     const game = this.validateOngoingGame(client, data.gameId);
-    if (!game) return;
+    if (!game || !client.data.user) return;
 
+    game.drawOfferedBy = client.data.user.userId;
     client.to(data.gameId).emit('drawProposed', { from: client.id });
   }
 
@@ -158,7 +192,7 @@ export class GameGateway {
     @MessageBody() data: RespondDrawDto,
   ) {
     const game = this.validateOngoingGame(client, data.gameId);
-    if (!game) return;
+    if (!game || !this.takePendingOffer(client, game, 'drawOfferedBy')) return;
 
     if (data.response) {
       const result = this.gameService.forceDraw(data.gameId);
@@ -174,9 +208,10 @@ export class GameGateway {
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() data: GameIdDto,
   ) {
-    const game = this.validatePlayerAndGetGame(client, data.gameId);
+    const game = this.validateFinishedGame(client, data.gameId);
     if (!game || !client.data.user) return;
 
+    game.rematchOfferedBy = client.data.user.userId;
     client
       .to(data.gameId)
       .emit('rematchProposed', { fromId: client.data.user.userId });
@@ -187,8 +222,9 @@ export class GameGateway {
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() data: RespondRematchDto,
   ) {
-    const game = this.validatePlayerAndGetGame(client, data.gameId);
-    if (!game) return;
+    const game = this.validateFinishedGame(client, data.gameId);
+    if (!game || !this.takePendingOffer(client, game, 'rematchOfferedBy'))
+      return;
 
     if (!data.response) {
       client.to(data.gameId).emit('rematchRejected');
