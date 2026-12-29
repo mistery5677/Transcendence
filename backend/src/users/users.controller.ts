@@ -33,6 +33,7 @@ import { UsersService } from './users.service';
 import { AuthGuard } from 'src/auth/guard/auth.guard';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import { memoryStorage } from 'multer';
 import { fileTypeFromBuffer } from 'file-type';
 import sharp from 'sharp';
@@ -135,11 +136,10 @@ export class UsersController {
     }
 
     const filename = `user_${userId}.png`;
-    const destination = join(
-      process.cwd(),
-      'assets/avatars/uploaded',
-      filename,
-    );
+    // The folder is gitignored, so it does not exist on a fresh clone
+    const uploadDir = join(process.cwd(), 'assets/avatars/uploaded');
+    await mkdir(uploadDir, { recursive: true });
+    const destination = join(uploadDir, filename);
     await sharp(file.buffer)
       .resize(256, 256, { fit: 'cover' })
       .png()
