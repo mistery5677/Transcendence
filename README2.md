@@ -75,8 +75,14 @@ Set in `.env`: `JWT_SECRET`, `VAULT_ROOT_TOKEN`, `VAULT_BACKEND_TOKEN`, a strong
 
 ### 2. Build and start the stack
 ```bash
-make up        # or: docker compose up -d --build
+make dev       # development: hot reload, follows the logs (or: docker compose up -d --build)
+make prod      # production: compiled backend, static frontend served by nginx
 ```
+`make dev` uses `docker-compose.yaml` plus `docker-compose.override.yaml` (`Dockerfile.dev`,
+source code mounted into the containers). `make prod` uses `docker-compose.yaml` plus
+`docker-compose.prod.yaml` (`Dockerfile.prod`, nothing mounted). Database migrations are
+applied automatically every time the backend starts.
+
 Startup order is enforced by Compose:
 1. `vault` starts and becomes healthy.
 2. `vault-init` seeds the JWT and DB secrets into Vault, writes a read-only `backend-read`
@@ -102,9 +108,13 @@ bash scripts/verify-legal.sh    # legal pages served + input validation (400 on 
 ### Useful commands
 ```bash
 make down       # stop the stack
-make generate   # prisma generate inside the backend container
-make db-push    # apply the Prisma schema to the database
 make logs       # follow logs
+make dev-d      # like make dev, without following the logs
+make dev-fresh  # rebuild and recreate node_modules after a dependency change (keeps the DB volume)
+make migrate    # create a new migration after editing schema.prisma
+make generate   # prisma generate inside the backend container
+make studio     # Prisma Studio on http://localhost:5555
+make clean      # remove this project's containers, images and volumes (deletes the DB data)
 ```
 
 ### Security rules in effect
