@@ -1,4 +1,3 @@
-import { Transform, TransformFnParams } from 'class-transformer';
 import { IsNotEmpty, IsString } from 'class-validator';
 import { NormalizeIdentity } from 'src/common/validation/normalize-identity';
 
@@ -8,7 +7,9 @@ export class LoginDto {
   @NormalizeIdentity()
   identity!: string;
 
+  // Compared exactly as typed: trimming it would make a password that was
+  // saved with surrounding whitespace impossible to log in with
   @IsString()
-  @Transform(({ value }: TransformFnParams) => (value as string).trim())
+  @IsNotEmpty()
   password!: string;
 }

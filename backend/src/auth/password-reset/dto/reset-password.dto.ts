@@ -1,10 +1,12 @@
-import { IsString, MinLength } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
+import { IsValidPassword } from 'src/common/validation/password.validator';
 
 export class ResetPasswordDto {
   @IsString()
+  @IsNotEmpty()
   token!: string;
 
-  @IsString()
-  @MinLength(8)
+  // Same policy as signup and password change
+  @IsValidPassword()
   password!: string;
 }
