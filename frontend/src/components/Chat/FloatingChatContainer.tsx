@@ -194,6 +194,7 @@ function ActiveChatBox({ activeChat }: { activeChat: Friend }) {
 						type="text"
 						className="flex-1 min-w-0 h-7 text-xs rounded-2xl bg-stone-950 px-2 text-stone-100 placeholder:text-stone-500 focus:outline-none focus:ring-1 focus:ring-emerald-400"
 						placeholder="Message..."
+						maxLength={500}
 						value={input}
 						onChange={(e) => setInput(e.target.value)}
 						onKeyDown={handleKeyDown}
