@@ -17,6 +17,7 @@ import {
   Header,
   ForbiddenException,
   ParseIntPipe,
+  NotFoundException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { UsersService } from './users.service';
@@ -45,6 +46,7 @@ type AuthenticatedRequest = Request & {
   };
 };
 
+const MAX_DB_INT = 2_147_483_647;
 const AVATAR_MAX_SIZE_BYTES = 2 * 1024 * 1024;
 const AVATAR_ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg']);
 
@@ -241,12 +243,12 @@ export class UsersController {
 
   @Get('opponent/:id')
   async getOpponentById(
-    @Param('id') id: string,
-  ): Promise<getOpponentDto | null> {
-    const user = await this.usersService.findOneById(parseInt(id));
-    if (!user) return null;
-
-    if (isNaN(user.id)) throw new BadRequestException('Invalid opponent ID');
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<getOpponentDto> {
+    // Ids beyond the Postgres INT range cannot exist and would make Prisma throw
+    const user =
+      id <= MAX_DB_INT ? await this.usersService.findOneById(id) : null;
+    if (!user) throw new NotFoundException('Opponent not found');
 
     return {
       id: user.id,
