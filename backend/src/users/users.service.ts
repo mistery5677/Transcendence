@@ -10,8 +10,8 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { RegisterDto } from 'src/auth/dto/register.dto';
 import { normalizeIdentity } from 'src/common/validation/normalize-identity';
 
-// Never send the password hash back to the client
-const omitPassword = { password: true } as const;
+// Never send the password hash or the session version back to the client
+const omitPassword = { password: true, tokenVersion: true } as const;
 
 @Injectable()
 export class UsersService {
@@ -71,10 +71,15 @@ export class UsersService {
     const salt = await bcryptjs.genSalt(10);
     const hashedPassword = await bcryptjs.hash(newPassword, salt);
 
+    // Bumping tokenVersion revokes every session issued before the change
     return await this.prisma.user.update({
       where: { id: userId },
-      data: { password: hashedPassword, updatedAt: new Date() },
-      omit: omitPassword,
+      data: {
+        password: hashedPassword,
+        tokenVersion: { increment: 1 },
+        updatedAt: new Date(),
+      },
+      select: { id: true, username: true, tokenVersion: true },
     });
   }
 
@@ -85,8 +90,17 @@ export class UsersService {
       },
       data: {
         password: hashedPassword,
+        tokenVersion: { increment: 1 },
       },
     });
+  }
+
+  async getTokenVersion(userId: number): Promise<number | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { tokenVersion: true },
+    });
+    return user?.tokenVersion ?? null;
   }
 
   async updateBoardTheme(userId: number, boardTheme: number) {

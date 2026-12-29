@@ -14,6 +14,7 @@ import { UsersService } from 'src/users/users.service';
 import { NotificationService } from '../notification/notification.service';
 import { MatchMakingService } from 'src/game/matchmaking.service';
 import { AuthenticatedSocket } from 'src/common/types/authenticated-socket.interface';
+import { SocketSessionsService } from 'src/socket-sessions/socket-sessions.service';
 
 @WebSocketGateway({ cors: true })
 export class PresenceGateway
@@ -27,6 +28,7 @@ export class PresenceGateway
     private readonly gameService: GameService,
     private readonly userService: UsersService,
     private readonly notificationService: NotificationService,
+    private readonly socketSessions: SocketSessionsService,
   ) {}
 
   afterInit() {
@@ -34,6 +36,7 @@ export class PresenceGateway
 
     if (this.server) {
       this.notificationService.setServer(this.server);
+      this.socketSessions.setServer(this.server);
     }
   }
 

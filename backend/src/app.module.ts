@@ -12,6 +12,7 @@ import { GameModule } from './game/game.module';
 import { NotificationModule } from './notification/notification.module';
 import { PresenceGateway } from './presence/presence.gateway';
 import { MailModule } from './mail/mail.module';
+import { SocketSessionsModule } from './socket-sessions/socket-sessions.module';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 
@@ -19,6 +20,7 @@ import { APP_GUARD } from '@nestjs/core';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    SocketSessionsModule,
     UsersModule,
     AuthModule,
     MatchesModule,

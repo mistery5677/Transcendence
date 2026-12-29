@@ -16,6 +16,7 @@ import { AuthGuard } from './guard/auth.guard';
 import type { Response } from 'express';
 import type { AuthenticatedRequest } from './guard/auth.guard';
 import { Throttle } from '@nestjs/throttler';
+import { SESSION_COOKIE, setSessionCookie } from './session';
 
 @Controller('/auth')
 export class AuthController {
@@ -30,12 +31,7 @@ export class AuthController {
   ) {
     const { token, username } = await this.authService.login(loginDto);
 
-    response.cookie('access_token', token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'lax',
-      maxAge: 1000 * 60 * 60 * 24,
-    });
+    setSessionCookie(response, token);
 
     return { message: 'Login Successful', username };
   }
@@ -50,7 +46,7 @@ export class AuthController {
   @UseGuards(AuthGuard)
   @HttpCode(HttpStatus.OK)
   logout(@Res({ passthrough: true }) response: Response) {
-    response.clearCookie('access_token');
+    response.clearCookie(SESSION_COOKIE);
     return { message: 'Logged out' };
   }
 

@@ -12,6 +12,8 @@ import { JwtService } from '@nestjs/jwt';
 import { getMyProfileDto } from './dto/getProfile.dto';
 import { MailService } from 'src/mail/mail.service';
 import { PasswordResetService } from './password-reset/password-reset.service';
+import { signSessionToken } from './session';
+import { SocketSessionsService } from 'src/socket-sessions/socket-sessions.service';
 
 const DEFAULT_AVATARS = [
   '/assets/avatars/default1.png',
@@ -30,6 +32,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly passwordResetService: PasswordResetService,
     private readonly mailService: MailService,
+    private readonly socketSessions: SocketSessionsService,
   ) {}
 
   async login(loginDto: LoginDto) {
@@ -46,9 +49,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Credentials');
     }
 
-    const payload = { userId: user.id, username: user.username };
-
-    const token = await this.jwtService.signAsync(payload);
+    const token = await signSessionToken(this.jwtService, user);
 
     return { token, username: user.username };
   }
@@ -125,6 +126,7 @@ export class AuthService {
     const hashedPassword = await bcryptjs.hash(password, salt);
 
     await this.usersService.updatePassword(resetToken.userId, hashedPassword);
+    this.socketSessions.disconnectUserSockets(resetToken.userId);
 
     await this.passwordResetService.deleteToken(resetToken.userId);
 

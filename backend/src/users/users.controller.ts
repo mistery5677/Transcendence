@@ -17,9 +17,17 @@ import {
   Header,
   ForbiddenException,
   ParseIntPipe,
+  Res,
   NotFoundException,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { JwtService } from '@nestjs/jwt';
+import {
+  SESSION_COOKIE,
+  setSessionCookie,
+  signSessionToken,
+} from 'src/auth/session';
+import { SocketSessionsService } from 'src/socket-sessions/socket-sessions.service';
 import { UsersService } from './users.service';
 import { AuthGuard } from 'src/auth/guard/auth.guard';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -55,6 +63,8 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly achievementsService: AchievementsService,
+    private readonly jwtService: JwtService,
+    private readonly socketSessions: SocketSessionsService,
   ) {}
 
   @UseGuards(AuthGuard)
@@ -163,17 +173,28 @@ export class UsersController {
   async changePassword(
     @Body() dto: ChangePasswordDto,
     @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
   ) {
     const userId = req.user?.userId;
     if (!userId) {
       throw new BadRequestException('Unauthorized');
     }
 
-    return await this.usersService.changePassword(
+    const user = await this.usersService.changePassword(
       parseInt(userId),
       dto.currentPassword,
       dto.newPassword,
     );
+
+    // The change revoked every existing session, including this one, so the
+    // user who made it gets a fresh token and stays logged in
+    setSessionCookie(response, await signSessionToken(this.jwtService, user));
+    // Other devices lose their live sockets too, not just their HTTP access
+    this.socketSessions.disconnectUserSockets(
+      user.id,
+      req.cookies?.[SESSION_COOKIE] as string | undefined,
+    );
+    return { message: 'Password updated' };
   }
 
   @UseGuards(AuthGuard)

@@ -39,6 +39,8 @@ model user {
     nickname String?
     username String  @unique // Means that we only have one username with that specific name
     password String //Save a encrypted password
+    // Bumped on password change/reset; JWTs carrying an older value are rejected
+    tokenVersion Int @default(0)
 
     // Avatar profile
     avatarUrl String? // The '?' means optional
