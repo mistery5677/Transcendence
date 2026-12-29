@@ -155,7 +155,7 @@ export function NotificationBell() {
 											<div className="flex items-start gap-2 mt-1">
 												<div className="ring ring-emerald-500 rounded-full w-6 h-6 flex items-center justify-center overflow-hidden cursor-pointer shrink-0 mt-0.5">
 													<img
-														src={notification.payload?.senderAvatarUrl}
+														src={notification.payload?.senderAvatarUrl ?? undefined}
 														alt="Sender Avatar"
 														className="w-6 h-6 rounded-full"
 													/>

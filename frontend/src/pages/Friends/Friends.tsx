@@ -71,7 +71,7 @@ export function Friends({ activeTab: initialTab }: FriendsProps) {
 
 	const markRequestAsRead = async (senderId: number) => {
 		notifications.map((notification) => {
-			if (Number(notification.payload.senderId) === senderId) {
+			if (Number(notification.payload?.senderId) === senderId) {
 				markOneAsRead(notification.id);
 			}
 		});

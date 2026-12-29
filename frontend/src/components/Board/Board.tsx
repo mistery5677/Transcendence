@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { Chessboard } from "react-chessboard";
 import { useAuth } from "../../context/auth";
 import { PromotionPicker } from "./PromotionPicker";
@@ -31,34 +30,12 @@ const themes = {
 export function Board({ onTurnChange }: BoardProps) {
 	const { state } = useAuth();
 	const themeArray = [themes.forest, themes.classic, themes.midnight];
-	const containerRef = useRef<HTMLDivElement>(null);
-	const [boardWidth, setBoardWidth] = useState<number>();
 
 	const darkSquareBackground =
 		themeArray[state.user?.boardTheme ? state.user.boardTheme - 1 : 0]?.background ?? themes.forest.background;
 
-	useEffect(() => {
-		const container = containerRef.current;
-		if (!container) return;
-
-		const updateBoardWidth = () => {
-			const rawWidth = Math.floor(container.clientWidth);
-			if (!rawWidth) return;
-
-			const snappedWidth = Math.max(200, rawWidth - (rawWidth % 8));
-			setBoardWidth(snappedWidth);
-		};
-
-		updateBoardWidth();
-
-		const resizeObserver = new ResizeObserver(updateBoardWidth);
-		resizeObserver.observe(container);
-
-		return () => {
-			resizeObserver.disconnect();
-		};
-	}, []);
-
+	// react-chessboard v5 has no width option: the board fills its container
+	// (width: 100%, square aspect ratio), so the container sets its size.
 	const {
 		isGameActive,
 		pendingPromotion,
@@ -75,29 +52,15 @@ export function Board({ onTurnChange }: BoardProps) {
 
 	if (!isGameActive)
 		return (
-			<div
-				ref={containerRef}
-				className="w-full">
-				<Chessboard
-					options={{
-						...idleBoardOptions,
-						width: boardWidth,
-					}}
-				/>
+			<div className="w-full">
+				<Chessboard options={idleBoardOptions} />
 			</div>
 		);
 
 	return (
 		<>
-			<div
-				ref={containerRef}
-				className="w-full">
-				<Chessboard
-					options={{
-						...chessboardOptions,
-						width: boardWidth,
-					}}
-				/>
+			<div className="w-full">
+				<Chessboard options={chessboardOptions} />
 			</div>
 			<PromotionPicker
 				open={pendingPromotion !== null}

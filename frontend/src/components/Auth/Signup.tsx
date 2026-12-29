@@ -8,6 +8,7 @@ import { verifyUsername, verifyEmail, signupUser } from "../../api";
 import { AuthCard } from "./AuthCard";
 import { PasswordRequirements } from "./PasswordRequirements";
 import { toastWrapper } from "../../adapters/toastWrapper";
+import type { SignupUserData } from "../../types";
 
 interface SignupProps {
 	onModal: (modal: "signup" | "login" | null) => void;
@@ -89,7 +90,11 @@ export function Signup({ onModal }: SignupProps) {
 	const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		const formData = new FormData(e.currentTarget);
-		const data = Object.fromEntries(formData.entries());
+		const data: SignupUserData = {
+			username: String(formData.get("username") ?? ""),
+			email: String(formData.get("email") ?? ""),
+			password: String(formData.get("password") ?? ""),
+		};
 
 		try {
 			const response = await signupUser(data);
