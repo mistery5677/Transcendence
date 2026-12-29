@@ -77,7 +77,7 @@ check_4xx "3. POST /api/stockfish/analyze non-string fen (VAL-01, newly-fixed en
 # 4. POST /api/auth/signup with malformed email -> 4xx (general no-regression check)
 STATUS_4="$(curl -k -s -o /dev/null -w '%{http_code}' -X POST "${WAF_URL}/api/auth/signup" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"not-an-email\",\"username\":\"legaltest${UNIQUE_SUFFIX}\",\"password\":\"Str0ng!Pass#123\",\"name\":\"Legal Test\"}")"
+  -d "{\"email\":\"not-an-email\",\"username\":\"legaltest${UNIQUE_SUFFIX}\",\"password\":\"Str0ng!Pass#123\"}")"
 check_4xx "4. POST /api/auth/signup malformed email (no-regression)" "${STATUS_4}"
 
 # 5. GET / (SPA root) -> 200 (no-regression check)

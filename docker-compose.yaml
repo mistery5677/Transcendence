@@ -61,6 +61,9 @@ services:
             BLOCKING_PARANOIA: "1"
             ANOMALY_INBOUND: "5"
             ANOMALY_OUTBOUND: "4"
+            # CRS only allows GET HEAD POST OPTIONS by default; the API also uses
+            # PATCH (settings, notifications) and DELETE (account, notifications)
+            ALLOWED_METHODS: "GET HEAD POST OPTIONS PATCH DELETE"
         ports:
             - "${WAF_PORT}:8080"
             - "${WAF_SSL_PORT}:8443"

@@ -74,7 +74,7 @@ check_status "4. Scanner User-Agent sqlmap/1.7 (913100)" "403" "${STATUS_4}"
 # 5. Legit signup POST (JSON) -> 201, must NOT be blocked
 STATUS_5="$(curl -k -s -o /dev/null -w '%{http_code}' -X POST "${WAF_URL}/api/auth/signup" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"${TEST_EMAIL}\",\"username\":\"${TEST_USERNAME}\",\"password\":\"${TEST_PASSWORD}\",\"name\":\"WAF Test\"}")"
+  -d "{\"email\":\"${TEST_EMAIL}\",\"username\":\"${TEST_USERNAME}\",\"password\":\"${TEST_PASSWORD}\"}")"
 check_status "5. Legit signup (must NOT block)" "201" "${STATUS_5}"
 
 # 6. Legit login POST (JSON) -> 200 + Set-Cookie: access_token, must NOT be blocked

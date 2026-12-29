@@ -75,7 +75,7 @@ check_status "3. HTTP GET / redirects (301)" "301" "${STATUS_3}"
 # 4. Legit signup over HTTPS -> 201
 STATUS_4="$(curl -k -s -o /dev/null -w '%{http_code}' -X POST "${HTTPS_URL}/api/auth/signup" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"${TEST_EMAIL}\",\"username\":\"${TEST_USERNAME}\",\"password\":\"${TEST_PASSWORD}\",\"name\":\"TLS Test\"}")"
+  -d "{\"email\":\"${TEST_EMAIL}\",\"username\":\"${TEST_USERNAME}\",\"password\":\"${TEST_PASSWORD}\"}")"
 check_status "4. Legit signup over HTTPS" "201" "${STATUS_4}"
 
 # 5. Legit login over HTTPS -> 200, capture headers
