@@ -1,7 +1,15 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  UseGuards,
+} from '@nestjs/common';
+import { AuthGuard } from 'src/auth/guard/auth.guard';
 import { UsersService } from 'src/users/users.service';
 import { PresenceService } from './presence.service';
 
+@UseGuards(AuthGuard)
 @Controller('presence')
 export class PresenceController {
   constructor(
@@ -19,7 +27,8 @@ export class PresenceController {
   }
 
   @Get(':id')
-  getUserStatus(@Param('friendId', ParseIntPipe) UserId: number) {
-    return this.presenceService.getStatus(UserId);
+  getUserStatus(@Param('id', ParseIntPipe) userId: number) {
+    // Wrapped in an object so the response is JSON, not a bare text body
+    return { status: this.presenceService.getStatus(userId) };
   }
 }
