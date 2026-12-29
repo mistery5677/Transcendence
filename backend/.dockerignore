@@ -2,7 +2,10 @@ node_modules
 npm-debug.log
 dist
 build
-Dockerfile
+coverage
+Dockerfile*
 .dockerignore
 .git
 .gitignore
+# Avatars uploaded while developing must not end up inside the image
+assets/avatars/uploaded

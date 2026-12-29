@@ -1,0 +1,21 @@
+# Production setup: `make prod`, or
+#   docker compose -f docker-compose.yaml -f docker-compose.prod.yaml up -d --build
+# The images contain the compiled app, so no source code is mounted.
+services:
+    backend:
+        image: trascendence-backend:prod
+        build:
+            dockerfile: Dockerfile.prod
+        environment:
+            NODE_ENV: production
+        volumes:
+            # Uploaded avatars must survive rebuilding the image
+            - avatars_uploaded:/usr/src/app/assets/avatars/uploaded
+
+    frontend:
+        image: trascendence-frontend:prod
+        build:
+            dockerfile: Dockerfile.prod
+
+volumes:
+    avatars_uploaded:

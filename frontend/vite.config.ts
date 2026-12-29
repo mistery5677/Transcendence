@@ -5,6 +5,11 @@ import tailwindcss from "@tailwindcss/vite";
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // The default "assets" folder would collide with the backend's /assets
+    // route (avatars), which the WAF sends to the backend
+    assetsDir: "static",
+  },
   server: {
     host: true,
     port: 5173,

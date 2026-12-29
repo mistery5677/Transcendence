@@ -1,0 +1,23 @@
+# frontend/Dockerfile.prod
+# Production image: the app is compiled to static files at build time and
+# served by nginx, without Node or the Vite dev server.
+
+# --- Build the static site ---
+FROM node:22-alpine AS build
+
+WORKDIR /usr/src/app
+
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+RUN npm run build
+
+# --- Serve it ---
+FROM nginx:1.28-alpine
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /usr/src/app/dist /usr/share/nginx/html
+
+# Same port as the dev server, so the WAF config works for both
+EXPOSE 5173

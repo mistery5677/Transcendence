@@ -1,0 +1,27 @@
+# Development setup. `docker compose up` (and `make dev`) loads this file on top
+# of docker-compose.yaml automatically: the source code is bind-mounted so the
+# backend (nest --watch) and the frontend (Vite) reload on every change.
+services:
+    backend:
+        # Separate tags so the dev and prod images never overwrite each other
+        image: trascendence-backend:dev
+        build:
+            dockerfile: Dockerfile.dev
+        ports:
+            - "127.0.0.1:5555:5555" # Prisma Studio (`make studio`), localhost-only
+        # This volumes allows the "bind mount" to update the code when we are codding, no need to restart the container
+        volumes:
+            - ./backend:/usr/src/app # This way we say that the code in ./backend, will update the docker
+            - backend_modules:/usr/src/app/node_modules
+
+    frontend:
+        image: trascendence-frontend:dev
+        build:
+            dockerfile: Dockerfile.dev
+        volumes:
+            - ./frontend:/usr/src/app
+            - frontend_modules:/usr/src/app/node_modules
+
+volumes:
+    backend_modules:
+    frontend_modules:

@@ -2,7 +2,7 @@ node_modules
 npm-debug.log
 dist
 build
-Dockerfile
+Dockerfile*
 .dockerignore
 .git
 .gitignore

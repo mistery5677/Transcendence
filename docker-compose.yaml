@@ -13,10 +13,12 @@ services:
         networks:
             - transcendence
 
+    # backend and frontend are completed by docker-compose.override.yaml
+    # (development, loaded automatically) or docker-compose.prod.yaml (production),
+    # which choose the Dockerfile and, for development, mount the source code
     backend:
         build:
             context: ./backend
-            dockerfile: Dockerfile
         container_name: chess_backend
         restart: always
         env_file:
@@ -32,15 +34,9 @@ services:
         networks:
             - transcendence
 
-        # This volumes allows the "bind mount" to update the code when we are codding, no need to restart the container
-        volumes:
-            - ./backend:/usr/src/app # This way we say that the code in ./backend, will update the docker
-            - backend_modules:/usr/src/app/node_modules
-
     frontend:
         build:
             context: ./frontend
-            dockerfile: Dockerfile
         container_name: chess_frontend
         restart: always
         env_file:
@@ -49,9 +45,6 @@ services:
             - backend
         networks:
             - transcendence
-        volumes:
-            - ./frontend:/usr/src/app
-            - frontend_modules:/usr/src/app/node_modules
     # waf:
     #   image: owasp/modsecurity-crs:4.28.0-nginx-alpine-202607030707
     waf:
@@ -137,5 +130,3 @@ networks:
 # Defines the the volume don't lost the chess data when the dockers goes down
 volumes:
     postgres_data:
-    backend_modules:
-    frontend_modules:

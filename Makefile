@@ -1,83 +1,82 @@
-COMPOSE = docker compose
+COMPOSE      = docker compose
+# Development: docker-compose.yaml + docker-compose.override.yaml (loaded automatically)
+COMPOSE_DEV  = $(COMPOSE)
+# Production: the override file is NOT loaded when -f is given explicitly
+COMPOSE_PROD = $(COMPOSE) -f docker-compose.yaml -f docker-compose.prod.yaml
+# Compose prefixes volumes with the project name, which defaults to the folder name
+PROJECT      = $(shell basename "$(CURDIR)" | tr '[:upper:]' '[:lower:]')
 
-all: up
+all: dev
 
 install: install-backend install-frontend
 
-# Safe default:
-# - rebuild images
-# - refresh anonymous volumes (like /usr/src/app/node_modules)
-# - keep named volumes (like postgres_data)
-
-build-safe:
-	$(COMPOSE) up -d --build --renew-anon-volumes
-
-safe: build-safe generate db-push
-
-sclean:
-	$(COMPOSE) down
-	
 install-frontend:
 	cd frontend && npm ci
 
 install-backend:
 	cd backend && npm ci
 
-up:
-	$(COMPOSE) up -d --build
-	$(MAKE) generate
-	$(MAKE) db-push
-	$(COMPOSE) restart backend
-	$(MAKE) logs
+# --- Development: source code is bind-mounted, backend and frontend hot reload ---
 
+# Builds and starts everything, then follows the logs (Ctrl+C stops the logs, not the app)
+dev:
+	$(COMPOSE_DEV) up -d --build
+	$(COMPOSE_DEV) logs -f
 
-# Builds the docker, with the option to use the terminal at the same time
-up-d:
-	$(COMPOSE) up -d --build
+# Same as dev, but gives the terminal back
+dev-d:
+	$(COMPOSE_DEV) up -d --build
+
+# node_modules live in named volumes, which keep their old content after a
+# dependency change. This recreates them from the freshly built images.
+dev-fresh:
+	$(COMPOSE_DEV) down
+	docker volume rm -f $(PROJECT)_backend_modules $(PROJECT)_frontend_modules
+	$(COMPOSE_DEV) up -d --build
+
+# --- Production: compiled backend, static frontend served by nginx ---
+
+prod:
+	$(COMPOSE_PROD) up -d --build
+
+prod-logs:
+	$(COMPOSE_PROD) logs -f
+
+# --- Common ---
 
 down:
-	$(COMPOSE) down
+	$(COMPOSE_DEV) down --remove-orphans
 
+logs:
+	$(COMPOSE_DEV) logs -f
+
+backend-restart:
+	$(COMPOSE_DEV) restart backend
+
+# Removes this project's containers, images and volumes (including the database data)
 clean:
-	$(COMPOSE) down -v --rmi all --remove-orphans
+	$(COMPOSE_DEV) down -v --rmi all --remove-orphans
+	$(COMPOSE_PROD) down -v --rmi all --remove-orphans
 
 fclean: clean
-	docker system prune -f -a --volumes
 
 re: fclean all
 
-# Show the docker logs
-logs:
-	$(COMPOSE) logs -f
+# --- Prisma (development) ---
+# Database migrations are applied automatically on every backend start
+# (docker-entrypoint.sh runs `prisma migrate deploy`).
 
-# Allow to update the schema.prisma in data base
+# Creates a new migration after editing schema.prisma
 migrate:
-	docker exec -it chess_backend npx prisma migrate dev
+	$(COMPOSE_DEV) exec backend npx prisma migrate dev
 
-# Updates the TypeScript of prisma code
+# Regenerates the Prisma client after editing schema.prisma
 generate:
-	docker exec -it chess_backend npx prisma generate
+	$(COMPOSE_DEV) exec backend npx prisma generate
 
-db-push:
-	docker exec -it chess_backend npx prisma db push
-
-# Open a visual data base panel ... like excel
+# Visual database editor on http://localhost:5555
 studio:
-	docker exec -it chess_backend npx prisma studio
+	$(COMPOSE_DEV) exec backend npx prisma studio --port 5555 --browser none
 
-# Deletes all volumes to free some space
-atomic-bomb:
-	docker volume rm $(docker volume ls -q)
-
-# Restart backend
-backend-restart:
-	docker restart chess_backend
-
-# Intall prisma client
-install-prisma:
-	docker exec -it chess_backend sh -c "npm install @prisma/client && npx prisma generate"
-
-.PHONY: all up up-d down clean fclean re logs
-
-
-# npx prisma generate --name TokenMail --schema=./backend/prisma/schema.prisma
+.PHONY: all install install-frontend install-backend dev dev-d dev-fresh \
+	prod prod-logs down logs backend-restart clean fclean re migrate generate studio

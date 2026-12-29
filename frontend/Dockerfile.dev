@@ -1,0 +1,22 @@
+# frontend/Dockerfile.dev
+# Development image: the Vite dev server with hot reload, running against the
+# source code that docker-compose.override.yaml bind-mounts.
+# Fonts to find the prefixes and theirs meanings "https://docs.docker.com/reference/dockerfile/"
+
+FROM node:22-alpine
+
+# Creates the working directory for the bind mounts
+WORKDIR /usr/src/app
+
+# Copy the dependencies files first so the install is cached until they change.
+# npm ci installs exactly what package-lock.json says.
+COPY package*.json ./
+RUN npm ci
+
+# Copy the code
+COPY . .
+
+EXPOSE 5173
+
+# Command to start the dev server
+CMD ["npm", "run", "dev", "--", "--host"]

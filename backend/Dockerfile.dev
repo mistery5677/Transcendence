@@ -1,0 +1,55 @@
+# backend/Dockerfile.dev
+# Development image: `nest start --watch` runs against the source code that
+# docker-compose.override.yaml bind-mounts, so changes reload without a rebuild.
+
+# Fonts to find the prefixes and theirs meanings "https://docs.docker.com/reference/dockerfile/"
+
+# --- Stockfish: built in its own stage so code changes never recompile it ---
+FROM node:22-alpine AS stockfish
+
+# A fixed release keeps every build identical; change it to upgrade the engine.
+# ARCH=native optimizes for the CPU of the machine that builds the image.
+ARG STOCKFISH_VERSION=sf_19
+ARG STOCKFISH_ARCH=native
+
+RUN apk add --no-cache make g++ git wget
+RUN git clone --depth 1 --branch ${STOCKFISH_VERSION} https://github.com/official-stockfish/Stockfish.git /tmp/stockfish \
+ && make -C /tmp/stockfish/src -j$(nproc) build ARCH=${STOCKFISH_ARCH} \
+ && install -m 755 /tmp/stockfish/src/stockfish /usr/local/bin/stockfish
+
+# --- Development server ---
+FROM node:22-alpine
+
+# Creates the working directory for the bind mounts
+WORKDIR /usr/src/app
+
+COPY --from=stockfish /usr/local/bin/stockfish /usr/bin/stockfish
+ENV STOCKFISH_PATH=/usr/bin/stockfish
+
+# Copy the dependencies files first so the install is cached until they change.
+# npm ci installs exactly what package-lock.json says.
+COPY package*.json ./
+RUN npm ci
+
+# Copy the code
+COPY . .
+
+# Generate the Prisma client into the image's node_modules so a clean rebuild
+# (docker compose down -v && up --build) produces a compilable backend. The
+# backend_modules named volume is seeded from this image layer on first create,
+# so PrismaService's model accessors exist without any manual `prisma generate`.
+# A throwaway DATABASE_URL satisfies the prisma.config env resolver; `generate`
+# never connects to the DB, so the placeholder is never used at runtime (the
+# real DATABASE_URL is assembled from Vault by docker-entrypoint.sh).
+RUN DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" npx prisma generate
+
+EXPOSE 3000
+
+# Fetches secrets from Vault and exports them before Node starts (SECRET-03).
+# Copied outside the bind-mounted /usr/src/app so the host mount never shadows it.
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+ENTRYPOINT ["docker-entrypoint.sh"]
+
+# Command to start the dev server
+CMD ["npm", "run", "start:dev"]
