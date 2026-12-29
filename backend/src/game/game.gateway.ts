@@ -118,10 +118,16 @@ export class GameGateway implements OnGatewayInit {
     const game = this.gameService.getGame(gameId);
     if (!game || game.chess.isGameOver()) return;
 
-    const aiMove = await this.stockfishAI.getBestMove(
-      game.chess.fen(),
-      game.level,
-    );
+    let aiMove: string;
+    try {
+      aiMove = await this.stockfishAI.getBestMove(game.chess.fen(), game.level);
+    } catch (error) {
+      // Keep the game going with a random move rather than leaving it stuck
+      console.error(`[AI] Stockfish failed in game ${gameId}:`, error);
+      const fallback = this.gameService.generateBotMove(gameId);
+      if (fallback) this.processGameState(gameId, fallback);
+      return;
+    }
     const humanizedDelay = Math.floor(Math.random() * (3200 - 1000 + 1)) + 1000;
 
     setTimeout(() => {
@@ -176,10 +182,6 @@ export class GameGateway implements OnGatewayInit {
     if (result) {
       this.server.to(data.gameId).emit('gameOver', { gameOver: result });
       void this.checkAchievements(data.gameId, result.winnerId);
-
-      if (game.mode === 'ai') {
-        this.stockfishAI.stopEngine();
-      }
     }
   }
 
