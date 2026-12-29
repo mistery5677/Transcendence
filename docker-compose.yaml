@@ -4,12 +4,22 @@ services:
         image: postgres:15-alpine
         container_name: chess_database
         restart: always # We can set 'unless-stopped', it will close the  container when we turn off the pc
-        env_file:
-            - .env
+        # Each service receives only the variables it uses, never the whole .env
+        environment:
+            POSTGRES_USER: ${POSTGRES_USER}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+            POSTGRES_DB: ${POSTGRES_DB}
         ports:
             - "127.0.0.1:5432:5432" # localhost-only: DB should never be reachable from outside this machine
         volumes:
             - postgres_data:/var/lib/postgresql/data # We don't have to update the data base directly in the code, so we don't set any file to "Bind Mounts"
+        # Healthy once Postgres accepts connections, so the backend only starts then
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+            start_period: 5s
         networks:
             - transcendence
 
@@ -21,16 +31,26 @@ services:
             context: ./backend
         container_name: chess_backend
         restart: always
-        env_file:
-            - .env
+        # JWT_SECRET and DATABASE_URL are not here on purpose: docker-entrypoint.sh
+        # reads them from Vault. Empty optional values fall back to the defaults
+        # in the code.
         environment:
+            NODE_ENV: ${NODE_ENV:-development}
+            BACKEND_PORT: ${BACKEND_PORT:-3000}
+            SMTP_HOST: ${SMTP_HOST:-}
+            SMTP_PORT: ${SMTP_PORT:-}
+            SMTP_USER: ${SMTP_USER:-}
+            SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+            MAIL_FROM: ${MAIL_FROM:-}
+            APP_URL: ${APP_URL:-}
+            FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-}
             VAULT_ADDR: http://vault:8200
-            VAULT_TOKEN: ${VAULT_BACKEND_TOKEN} # least-privilege read-only token (not root); minted by vault-init
+            VAULT_TOKEN: ${VAULT_BACKEND_TOKEN} # least-privilege read-only token (not root); minted when Vault starts
         depends_on:
             database:
-                condition: service_started # Depends on the first container, telling to create the database first
-            vault-init:
-                condition: service_completed_successfully # never start before secrets are seeded into Vault
+                condition: service_healthy # Postgres accepts connections
+            vault:
+                condition: service_healthy # never start before secrets are seeded into Vault
         networks:
             - transcendence
 
@@ -39,16 +59,15 @@ services:
             context: ./frontend
         container_name: chess_frontend
         restart: always
-        env_file:
-            - .env
         depends_on:
             - backend
         networks:
             - transcendence
-    # waf:
-    #   image: owasp/modsecurity-crs:4.28.0-nginx-alpine-202607030707
     waf:
-        image: owasp/modsecurity-crs:nginx-alpine
+        # Pinned: the floating nginx-alpine tag moved to CRS 4.31+, which changed
+        # how allowed_methods is written and silently blocked PATCH and DELETE.
+        # Upgrade on purpose and rerun scripts/verify-waf.sh.
+        image: owasp/modsecurity-crs:4.32.0-nginx-alpine-202612290212
         container_name: chess_waf
         restart: always
         environment:
@@ -70,14 +89,17 @@ services:
         volumes:
             - ./waf/templates/conf.d/default.conf.template:/etc/nginx/templates/conf.d/default.conf.template:ro
             - ./waf/modsecurity.d/RESPONSE-999-EXCLUSION-RULES-AFTER-CRS.conf:/etc/modsecurity.d/owasp-crs/rules/RESPONSE-999-EXCLUSION-RULES-AFTER-CRS.conf:ro
+            # The self-signed certificate is generated on first start; keeping it
+            # in a volume means recreating the container does not issue a new one
+            # (and the browser does not ask to accept it again)
+            - waf_certs:/etc/nginx/conf
         depends_on:
             - frontend
             - backend
         networks:
             - transcendence
-        # Override the image's default HEALTHCHECK (which probes HTTPS on SSL_PORT) — this
-        # phase is HTTP-only (TLS is Phase 4, 8443 intentionally not served), so probe the
-        # actual HTTP listener instead to avoid a permanently "unhealthy" container status.
+        # Health is checked on nginx's /healthz endpoint over plain HTTP (8080),
+        # so the probe does not depend on the self-signed certificate on 8443.
         healthcheck:
             test: ["CMD", "curl", "-sf", "http://localhost:8080/healthz"]
             interval: 10s
@@ -85,46 +107,42 @@ services:
             retries: 5
             start_period: 10s
 
+    # Vault runs in dev mode, which keeps everything in memory: secrets are gone
+    # every time the container stops. start.sh seeds them again on every start
+    # (first run, a restart, or after rebooting the machine), so the backend
+    # always finds them.
     vault:
         image: hashicorp/vault:1.21
         container_name: chess_vault
+        restart: always
         cap_add:
             - IPC_LOCK
         environment:
             VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_ROOT_TOKEN}
             VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
             VAULT_ADDR: http://127.0.0.1:8200
+            # Used by start.sh/bootstrap.sh to seed the secrets
+            VAULT_TOKEN: ${VAULT_ROOT_TOKEN} # root is needed to write policies and mint tokens
+            VAULT_BACKEND_TOKEN: ${VAULT_BACKEND_TOKEN} # fixed ID for the least-privilege backend token
+            JWT_SECRET: ${JWT_SECRET}
+            POSTGRES_USER: ${POSTGRES_USER}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+            POSTGRES_DB: ${POSTGRES_DB}
+        entrypoint: ["/bin/sh", "/vault-init/start.sh"]
+        volumes:
+            - ./vault/init:/vault-init:ro
         ports:
             - "127.0.0.1:8200:8200" # localhost-only: Vault should never be reachable from outside this machine
+        # Healthy only once seeding finished: the backend token is the last thing
+        # bootstrap.sh creates
         healthcheck:
-            test: ["CMD", "vault", "status"]
+            test: ["CMD-SHELL", "vault token lookup \"$$VAULT_BACKEND_TOKEN\" > /dev/null 2>&1"]
             interval: 5s
             timeout: 3s
             retries: 10
             start_period: 5s
         networks:
             - transcendence
-
-    vault-init:
-        image: hashicorp/vault:1.21
-        container_name: chess_vault_init
-        depends_on:
-            vault:
-                condition: service_healthy
-        environment:
-            VAULT_ADDR: http://vault:8200
-            VAULT_TOKEN: ${VAULT_ROOT_TOKEN} # vault-init needs root to write policies and mint tokens
-            VAULT_BACKEND_TOKEN: ${VAULT_BACKEND_TOKEN} # fixed ID for the least-privilege backend token
-            JWT_SECRET: ${JWT_SECRET}
-            POSTGRES_USER: ${POSTGRES_USER}
-            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-            POSTGRES_DB: ${POSTGRES_DB}
-        entrypoint: ["/bin/sh", "/vault-init/bootstrap.sh"]
-        volumes:
-            - ./vault/init:/vault-init:ro
-        networks:
-            - transcendence
-        restart: "no"
 
 networks:
     transcendence:
@@ -133,3 +151,4 @@ networks:
 # Defines the the volume don't lost the chess data when the dockers goes down
 volumes:
     postgres_data:
+    waf_certs:

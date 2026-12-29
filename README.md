@@ -56,7 +56,7 @@ Required `.env` variables:
 | `VITE_API_URL` | URL the frontend uses to reach the backend API |
 | `NODE_ENV` | `development` or `production` |
 | `JWT_SECRET` | Secret used to sign auth tokens (64-char hex) |
-| `VAULT_ROOT_TOKEN` | Root token for HashiCorp Vault (used only by `vault-init`) |
+| `VAULT_ROOT_TOKEN` | Root token for HashiCorp Vault (used only inside the Vault container, to seed it) |
 | `VAULT_BACKEND_TOKEN` | Least-privilege token the backend uses to read its own secrets from Vault |
 | `WAF_PORT` | Public HTTP port (redirects to HTTPS) — `8080` |
 | `WAF_SSL_PORT` | Public HTTPS port — `8443` |
@@ -77,10 +77,12 @@ make prod      # production: compiled backend, static frontend served by nginx
 `make dev` uses `docker-compose.yaml` plus `docker-compose.override.yaml` (`Dockerfile.dev`, source code mounted into the containers). `make prod` uses `docker-compose.yaml` plus `docker-compose.prod.yaml` (`Dockerfile.prod`, nothing mounted). Database migrations are applied automatically every time the backend starts.
 
 Startup order is enforced by Compose:
-1. `vault` starts and becomes healthy.
-2. `vault-init` seeds the JWT and DB secrets into Vault, writes a read-only `backend-read` policy, and mints a least-privilege token for the backend — then exits.
-3. `backend` boots **only after** `vault-init` succeeds, authenticating with the least-privilege token (not root) and fetching its secrets from Vault. It fails fast if Vault is unreachable.
+1. `vault` starts and seeds the JWT and DB secrets, writes a read-only `backend-read` policy, and mints a least-privilege token for the backend. Vault runs in dev mode (in memory), so it does this on every start, including after a reboot.
+2. `database` becomes healthy once Postgres accepts connections.
+3. `backend` boots **only after** both are healthy, authenticating with the least-privilege token (not root) and fetching its secrets from Vault. It fails fast if Vault is unreachable.
 4. `frontend` and the `waf` (Nginx + ModSecurity) come up last.
+
+Each container only receives the variables it uses; `.env` is never passed whole to a service.
 
 ### 3. Access the app
 
@@ -128,7 +130,7 @@ The entire stack runs under Docker Compose on a private network. The **WAF is th
 
 - **Realtime** is handled over WebSockets (live moves, presence, chat, spectating).
 - **Secrets** (JWT signing key, DB credentials) are seeded into **HashiCorp Vault** at startup; the backend fetches them from Vault and refuses to boot without them.
-- **`vault-init`** is a one-shot job that seeds Vault before the backend starts.
+- **Vault seeds itself** every time it starts (`vault/init/start.sh`), before the backend is allowed to boot.
 
 ## Resources
 

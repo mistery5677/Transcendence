@@ -2,14 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 
 // Where the frontend is reachable; the reset link must point there
-const APP_URL = (process.env.APP_URL ?? 'https://localhost:8443').replace(
+const APP_URL = (process.env.APP_URL || 'https://localhost:8443').replace(
   /\/+$/,
   '',
 );
 // Defaults to the SMTP account itself: providers like Gmail reject or rewrite
 // a sender address the account does not own
 const MAIL_FROM =
-  process.env.MAIL_FROM ??
+  process.env.MAIL_FROM ||
   (process.env.SMTP_USER
     ? `"Transcendence" <${process.env.SMTP_USER}>`
     : undefined);

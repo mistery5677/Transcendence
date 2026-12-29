@@ -2,7 +2,7 @@
 # backend/docker-entrypoint.sh
 #
 # Fetches JWT_SECRET and DATABASE_URL from HashiCorp Vault (KV v2, seeded by
-# vault-init in plan 02-01) over Vault's raw HTTP API, exports them into the
+# vault/init/start.sh when Vault starts) over Vault's raw HTTP API, exports them into the
 # process environment, then execs the container's CMD (npm run start:dev) so
 # Node inherits the exported vars. This is the ONLY place secrets are sourced
 # from Vault — application code (getJwtSecret(), PrismaService) is unchanged
@@ -16,8 +16,8 @@ MAX_RETRIES=10
 # Reads (KV v2, double /data/):
 #   GET ${VAULT_ADDR}/v1/secret/data/backend/jwt  header X-Vault-Token
 #   GET ${VAULT_ADDR}/v1/secret/data/backend/db   header X-Vault-Token
-# Retries with a short sleep as defense-in-depth against a Vault/vault-init
-# startup race, on top of docker-compose's service_completed_successfully gate.
+# Retries with a short sleep as defense-in-depth against a Vault startup race,
+# on top of docker-compose's service_healthy gate.
 fetch_secret() {
   path="$1"
   i=0

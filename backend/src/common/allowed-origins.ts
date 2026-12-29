@@ -2,7 +2,7 @@
 // WebSocket gateways. Defaults cover the WAF (https://localhost:8443) and the
 // Vite dev server; set FRONTEND_ORIGINS (comma separated) to change them.
 export const ALLOWED_ORIGINS = (
-  process.env.FRONTEND_ORIGINS ?? 'https://localhost:8443,http://localhost:5173'
+  process.env.FRONTEND_ORIGINS || 'https://localhost:8443,http://localhost:5173'
 )
   .split(',')
   .map((origin) => origin.trim())

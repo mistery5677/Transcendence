@@ -1,7 +1,8 @@
 #!/bin/sh
-# vault-init entrypoint: seeds secrets into Vault's KV v2 engine.
+# Seeds secrets into Vault's KV v2 engine; run by start.sh every time the
+# Vault container starts (dev mode keeps nothing across restarts).
 # Idempotent: `vault kv put` overwrites the existing version on every run,
-# so this script is safe to re-run on every `docker compose up`.
+# so this script is safe to re-run.
 set -e
 
 vault kv put secret/backend/jwt secret="$JWT_SECRET"

@@ -39,7 +39,8 @@ reachable from outside.
 - **Realtime** is handled over WebSockets (live moves, presence, chat, spectating).
 - **Secrets** (JWT signing key, DB credentials) are seeded into **HashiCorp Vault** at
   startup; the backend fetches them from Vault and refuses to boot without them.
-- **`vault-init`** is a one-shot job that seeds Vault before the backend starts.
+- **Vault seeds itself** every time it starts (`vault/init/start.sh`), before the backend
+  is allowed to boot.
 
 ## Technology Stack
 
@@ -84,10 +85,11 @@ source code mounted into the containers). `make prod` uses `docker-compose.yaml`
 applied automatically every time the backend starts.
 
 Startup order is enforced by Compose:
-1. `vault` starts and becomes healthy.
-2. `vault-init` seeds the JWT and DB secrets into Vault, writes a read-only `backend-read`
-   policy, and mints a least-privilege token for the backend — then exits.
-3. `backend` boots **only after** `vault-init` succeeds, authenticating with the
+1. `vault` starts and seeds the JWT and DB secrets, writes a read-only `backend-read`
+   policy, and mints a least-privilege token for the backend. Vault runs in dev mode
+   (in memory), so it does this on every start, including after a reboot.
+2. `database` becomes healthy once Postgres accepts connections.
+3. `backend` boots **only after** both are healthy, authenticating with the
    least-privilege token (not root) and fetching its secrets from Vault (it fails fast if
    Vault is unreachable — no hardcoded secrets).
 4. `frontend` and `waf` come up last.

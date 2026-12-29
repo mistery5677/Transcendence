@@ -5,6 +5,11 @@ COMPOSE_DEV  = $(COMPOSE)
 COMPOSE_PROD = $(COMPOSE) -f docker-compose.yaml -f docker-compose.prod.yaml
 # Compose prefixes volumes with the project name, which defaults to the folder name
 PROJECT      = $(shell basename "$(CURDIR)" | tr '[:upper:]' '[:lower:]')
+# Containers are always recreated: after a reboot, Docker Desktop can restart
+# them with empty bind mounts (frontend without package.json, WAF without its
+# config), and only a new container mounts the folders again. Data lives in
+# volumes, so nothing is lost.
+UP_FLAGS     = up -d --build --force-recreate --remove-orphans
 
 all: dev
 
@@ -18,26 +23,27 @@ install-backend:
 
 # --- Development: source code is bind-mounted, backend and frontend hot reload ---
 
-# Builds and starts everything, then follows the logs (Ctrl+C stops the logs, not the app)
+# Builds and starts everything, then follows the logs (Ctrl+C stops the logs, not the app).
+# Also the command to run after rebooting the machine.
 dev:
-	$(COMPOSE_DEV) up -d --build
+	$(COMPOSE_DEV) $(UP_FLAGS)
 	$(COMPOSE_DEV) logs -f
 
 # Same as dev, but gives the terminal back
 dev-d:
-	$(COMPOSE_DEV) up -d --build
+	$(COMPOSE_DEV) $(UP_FLAGS)
 
 # node_modules live in named volumes, which keep their old content after a
 # dependency change. This recreates them from the freshly built images.
 dev-fresh:
 	$(COMPOSE_DEV) down
 	docker volume rm -f $(PROJECT)_backend_modules $(PROJECT)_frontend_modules
-	$(COMPOSE_DEV) up -d --build
+	$(COMPOSE_DEV) $(UP_FLAGS)
 
 # --- Production: compiled backend, static frontend served by nginx ---
 
 prod:
-	$(COMPOSE_PROD) up -d --build
+	$(COMPOSE_PROD) $(UP_FLAGS)
 
 prod-logs:
 	$(COMPOSE_PROD) logs -f
