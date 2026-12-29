@@ -59,6 +59,19 @@ export class GameGateway {
     return game;
   }
 
+  // For actions that only make sense while the game is still being played
+  private validateOngoingGame(
+    client: AuthenticatedSocket,
+    gameId: string,
+  ): GameInstance | null {
+    const game = this.validatePlayerAndGetGame(client, gameId);
+    if (game?.isFinished) {
+      client.emit('error', { message: 'This game is already over.' });
+      return null;
+    }
+    return game;
+  }
+
   private async executeAiMove(gameId: string): Promise<void> {
     const game = this.gameService.getGame(gameId);
     if (!game || game.chess.isGameOver()) return;
@@ -111,7 +124,7 @@ export class GameGateway {
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() data: GameIdDto,
   ): void {
-    const game = this.validatePlayerAndGetGame(client, data.gameId);
+    const game = this.validateOngoingGame(client, data.gameId);
     if (!game || !client.data.user) return;
 
     const result = this.gameService.surrender(
@@ -133,7 +146,7 @@ export class GameGateway {
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() data: GameIdDto,
   ) {
-    const game = this.validatePlayerAndGetGame(client, data.gameId);
+    const game = this.validateOngoingGame(client, data.gameId);
     if (!game) return;
 
     client.to(data.gameId).emit('drawProposed', { from: client.id });
@@ -144,7 +157,7 @@ export class GameGateway {
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() data: RespondDrawDto,
   ) {
-    const game = this.validatePlayerAndGetGame(client, data.gameId);
+    const game = this.validateOngoingGame(client, data.gameId);
     if (!game) return;
 
     if (data.response) {
@@ -209,7 +222,7 @@ export class GameGateway {
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() data: MoveDto,
   ) {
-    const game = this.validatePlayerAndGetGame(client, data.gameId);
+    const game = this.validateOngoingGame(client, data.gameId);
     if (!game || !client.data.user) return;
 
     const userId = client.data.user.userId;

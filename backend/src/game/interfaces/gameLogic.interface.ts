@@ -40,6 +40,7 @@ export interface GameInstance {
   playerB: string;
   isFinished?: boolean;
   disconnectTimeout?: NodeJS.Timeout;
+  cleanupTimeout?: NodeJS.Timeout;
 
   // Timer variables
   timeStamp: TimeControl; // Time when the game started

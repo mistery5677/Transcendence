@@ -35,6 +35,8 @@ export class GameService {
   private readonly logger = new Logger(GameService.name);
   private games = new Map<string, GameInstance>();
   private readonly ABANDON_TIME = 60000;
+  // Finished games stay in memory only long enough to offer a rematch
+  private readonly FINISHED_GAME_TTL = 5 * 60 * 1000;
   constructor(
     private readonly matchesService: MatchesService,
     private readonly presenceService: PresenceService,
@@ -136,7 +138,7 @@ export class GameService {
 
   makeMove(gameId: string, move: ChessMoveInput): MoveResult | null {
     const game = this.games.get(gameId);
-    if (!game) return null;
+    if (!game || game.isFinished) return null;
 
     try {
       // Before moving we have to calculate the wasted time to make the move
@@ -173,7 +175,7 @@ export class GameService {
 
   generateBotMove(gameId: string): MoveResult | null {
     const game = this.games.get(gameId);
-    if (!game || game.chess.isGameOver()) return null;
+    if (!game || game.isFinished || game.chess.isGameOver()) return null;
 
     const now = Date.now();
     const elapsedSeconds = Math.floor((now - game.lastMoveTimestamp) / 1000);
@@ -228,7 +230,7 @@ export class GameService {
 
   checkGameOver(gameId: string): GameOverResult | null {
     const game = this.getGame(gameId);
-    if (!game || !game.chess.isGameOver()) return null;
+    if (!game || game.isFinished || !game.chess.isGameOver()) return null;
 
     const chess = game.chess;
     let winnerColor: 'w' | 'b' | null = null;
@@ -267,7 +269,7 @@ export class GameService {
 
   surrender(gameId: string, surrenderPlayerId: string): GameOverResult | null {
     const game = this.getGame(gameId);
-    if (!game) return null;
+    if (!game || game.isFinished) return null;
 
     const winnerColor: 'w' | 'b' =
       surrenderPlayerId !== game.playerB ? 'b' : 'w';
@@ -286,7 +288,7 @@ export class GameService {
 
   forceDraw(gameId: string): GameOverResult | null {
     const game = this.getGame(gameId);
-    if (!game) return null;
+    if (!game || game.isFinished) return null;
 
     if (game.mode === 'online') {
       this.saveMatchResultSafely(
@@ -326,12 +328,20 @@ export class GameService {
     if (!game) {
       return null;
     }
+    clearTimeout(game.disconnectTimeout);
+    clearTimeout(game.cleanupTimeout);
     this.games.delete(gameId);
   }
   markAsFinished(gameId: string) {
     const game = this.games.get(gameId);
     if (game) {
       game.isFinished = true;
+      clearTimeout(game.disconnectTimeout);
+      game.disconnectTimeout = undefined;
+      game.cleanupTimeout = setTimeout(
+        () => this.deleteGame(gameId),
+        this.FINISHED_GAME_TTL,
+      );
       this.presenceService.updateStatus(game.playerB, 'online');
       this.presenceService.updateStatus(game.playerW, 'online');
     }
