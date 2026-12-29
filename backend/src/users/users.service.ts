@@ -7,6 +7,7 @@ import {
 import * as bcryptjs from 'bcryptjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { RegisterDto } from 'src/auth/dto/register.dto';
+import { normalizeIdentity } from 'src/common/validation/normalize-identity';
 
 // Never send the password hash back to the client
 const omitPassword = { password: true } as const;
@@ -32,13 +33,15 @@ export class UsersService {
   async findOneByUsername(username: string) {
     if (!username) return null;
     return this.prisma.user.findUnique({
-      where: { username: username },
+      where: { username: normalizeIdentity(username) },
       include: { score: true },
     });
   }
   async findOneByEmail(email: string) {
     if (!email) return null;
-    return this.prisma.user.findUnique({ where: { email: email } });
+    return this.prisma.user.findUnique({
+      where: { email: normalizeIdentity(email) },
+    });
   }
 
   async updateAvatar(userId: number, avatarUrl: string) {
