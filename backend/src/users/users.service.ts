@@ -8,13 +8,18 @@ import * as bcryptjs from 'bcryptjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { RegisterDto } from 'src/auth/dto/register.dto';
 
+// Never send the password hash back to the client
+const omitPassword = { password: true } as const;
+
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
-  create(registerDto: RegisterDto) {
+  // avatarUrl is chosen by the server, never by the client, so it is not part of RegisterDto
+  create(registerDto: RegisterDto & { avatarUrl: string }) {
     return this.prisma.user.create({
       data: { ...registerDto, score: { create: {} } },
+      omit: omitPassword,
     });
   }
 
@@ -46,6 +51,7 @@ export class UsersService {
     return await this.prisma.user.update({
       where: { id: userId },
       data: { avatarUrl: avatarUrl, updatedAt: new Date() },
+      omit: omitPassword,
     });
   }
 
@@ -64,6 +70,7 @@ export class UsersService {
     return await this.prisma.user.update({
       where: { id: userId },
       data: { password: hashedPassword, updatedAt: new Date() },
+      omit: omitPassword,
     });
   }
 
@@ -91,6 +98,7 @@ export class UsersService {
     return await this.prisma.user.update({
       where: { id: userId },
       data: { boardTheme: boardTheme },
+      omit: omitPassword,
     });
   }
   async updateBackgroundTheme(userId: number, backgroundTheme: number) {
@@ -106,6 +114,7 @@ export class UsersService {
     return await this.prisma.user.update({
       where: { id: userId },
       data: { backgroundTheme: backgroundTheme },
+      omit: omitPassword,
     });
   }
 
@@ -123,6 +132,7 @@ export class UsersService {
     return await this.prisma.user.update({
       where: { id: userId },
       data: { username: newUsername },
+      omit: omitPassword,
     });
   }
 
@@ -141,6 +151,7 @@ export class UsersService {
     return await this.prisma.user.update({
       where: { id: userId },
       data: { email: newEmail },
+      omit: omitPassword,
     });
   }
 
@@ -195,6 +206,7 @@ export class UsersService {
     try {
       return await this.prisma.user.delete({
         where: { id },
+        omit: omitPassword,
       });
     } catch {
       throw new NotFoundException(`User with ID ${id} not found`);

@@ -14,8 +14,6 @@ export class RegisterDto {
   @IsEmail()
   email!: string;
 
-  avatarUrl!: string;
-
   @IsValidPassword()
   password!: string;
 }
