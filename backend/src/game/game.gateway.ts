@@ -1,6 +1,7 @@
 import {
   ConnectedSocket,
   MessageBody,
+  OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -30,7 +31,7 @@ interface AuthenticatedSocket extends Socket {
 }
 
 @WebSocketGateway({ cors: true })
-export class GameGateway {
+export class GameGateway implements OnGatewayInit {
   @WebSocketServer()
   server!: Server<any, ServerToClientEvents>;
 
@@ -39,6 +40,14 @@ export class GameGateway {
     private readonly achievementsService: AchievementsService,
     private readonly stockfishAI: StockfishService,
   ) {}
+
+  afterInit() {
+    // Games that end on time (no move, no client report) are announced here
+    this.gameService.setClockExpiredHandler((gameId, result) => {
+      this.server.to(gameId).emit('gameOver', { gameOver: result });
+      void this.checkAchievements(gameId, result.winnerId);
+    });
+  }
 
   private validatePlayerAndGetGame(
     client: AuthenticatedSocket,
@@ -272,7 +281,10 @@ export class GameGateway {
 
     const validMove = this.gameService.makeMove(data.gameId, data.move);
     if (!validMove) {
-      client.emit('error', { message: 'Invalid Movement' });
+      // Not an error if the move came too late and the game ended on time
+      if (!game.isFinished) {
+        client.emit('error', { message: 'Invalid Movement' });
+      }
       return;
     }
 
@@ -294,10 +306,8 @@ export class GameGateway {
     const game = this.validatePlayerAndGetGame(client, data.gameId);
     if (!game || !client.data.user) return;
 
-    const result = this.gameService.handleTimeOut(
-      data.gameId,
-      String(client.data.user.userId),
-    );
+    // The client's clock only prompts a check; the server decides who flagged
+    const result = this.gameService.checkClock(data.gameId);
 
     if (result) {
       this.server.to(data.gameId).emit('gameOver', { gameOver: result });

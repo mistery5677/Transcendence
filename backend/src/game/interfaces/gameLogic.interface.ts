@@ -41,6 +41,8 @@ export interface GameInstance {
   isFinished?: boolean;
   disconnectTimeout?: NodeJS.Timeout;
   cleanupTimeout?: NodeJS.Timeout;
+  // Fires when the player to move runs out of time
+  clockTimeout?: NodeJS.Timeout;
 
   // userId of the player with a pending offer, so only the opponent can accept it
   drawOfferedBy?: string;

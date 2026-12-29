@@ -37,6 +37,8 @@ export class GameService {
   private readonly ABANDON_TIME = 60000;
   // Finished games stay in memory only long enough to offer a rematch
   private readonly FINISHED_GAME_TTL = 5 * 60 * 1000;
+  // Set by GameGateway so a game that ends on time is announced to its room
+  private onClockExpired?: (gameId: string, result: GameOverResult) => void;
   constructor(
     private readonly matchesService: MatchesService,
     private readonly presenceService: PresenceService,
@@ -59,6 +61,51 @@ export class GameService {
           error instanceof Error ? error.stack : String(error),
         );
       });
+  }
+
+  setClockExpiredHandler(
+    handler: (gameId: string, result: GameOverResult) => void,
+  ) {
+    this.onClockExpired = handler;
+  }
+
+  // Seconds the player to move has left right now (<= 0 means flagged)
+  private timeLeftForTurn(game: GameInstance): number {
+    const elapsedSeconds = Math.floor(
+      (Date.now() - game.lastMoveTimestamp) / 1000,
+    );
+    const timeLeft =
+      game.chess.turn() === 'w' ? game.whiteTimeLeft : game.blackTimeLeft;
+    return timeLeft - elapsedSeconds;
+  }
+
+  // The server is the source of truth for the clock: if the player to move has
+  // run out of time, the game ends as a timeout loss for them.
+  checkClock(gameId: string): GameOverResult | null {
+    const game = this.getGame(gameId);
+    if (!game || game.isFinished || this.timeLeftForTurn(game) > 0) return null;
+
+    const loserId = game.chess.turn() === 'w' ? game.playerW : game.playerB;
+    return this.handleTimeOut(gameId, loserId);
+  }
+
+  private endGameIfFlagged(gameId: string): boolean {
+    const result = this.checkClock(gameId);
+    if (result) this.onClockExpired?.(gameId, result);
+    return result !== null;
+  }
+
+  // Schedules the flag for the player to move, so a game ends on time even
+  // if nobody makes a move or reports the timeout
+  private armClock(gameId: string) {
+    const game = this.getGame(gameId);
+    if (!game || game.isFinished) return;
+
+    clearTimeout(game.clockTimeout);
+    const msLeft = Math.max(0, this.timeLeftForTurn(game)) * 1000;
+    game.clockTimeout = setTimeout(() => {
+      if (!this.endGameIfFlagged(gameId)) this.armClock(gameId);
+    }, msLeft + 50);
   }
 
   private getTimeControlInSeconds(timeControl: string): number {
@@ -128,6 +175,7 @@ export class GameService {
     this.presenceService.updateStatus(playerBId, 'playing');
     this.presenceService.updateStatus(playerWId, 'playing');
     this.games.set(gameId, newGame);
+    this.armClock(gameId);
 
     return { gameId, game: newGame };
   }
@@ -140,26 +188,20 @@ export class GameService {
     const game = this.games.get(gameId);
     if (!game || game.isFinished) return null;
 
+    // A move that arrives after the flag fell loses on time instead
+    if (this.endGameIfFlagged(gameId)) return null;
+
     try {
-      // Before moving we have to calculate the wasted time to make the move
       const currentTurn = game.chess.turn();
-      const now = Date.now();
-      const elapsedSeconds = Math.floor((now - game.lastMoveTimestamp) / 1000);
+      const timeLeft = this.timeLeftForTurn(game);
 
-      // Discount the time
-      if (currentTurn === 'w') {
-        game.whiteTimeLeft = Math.max(0, game.whiteTimeLeft - elapsedSeconds);
-      } else {
-        game.blackTimeLeft = Math.max(0, game.blackTimeLeft - elapsedSeconds);
-      }
-
-      // Make the move
+      // Throws on an illegal move, so the clock is only charged for legal ones
       const result = game.chess.move(move);
 
-      // If the play is valid, restart the clock
-      if (result) {
-        game.lastMoveTimestamp = now;
-      }
+      if (currentTurn === 'w') game.whiteTimeLeft = timeLeft;
+      else game.blackTimeLeft = timeLeft;
+      game.lastMoveTimestamp = Date.now();
+      this.armClock(gameId);
 
       return {
         moveDetails: result as ChessMoveDetails,
@@ -176,19 +218,18 @@ export class GameService {
   generateBotMove(gameId: string): MoveResult | null {
     const game = this.games.get(gameId);
     if (!game || game.isFinished || game.chess.isGameOver()) return null;
-
-    const now = Date.now();
-    const elapsedSeconds = Math.floor((now - game.lastMoveTimestamp) / 1000);
+    if (this.endGameIfFlagged(gameId)) return null;
 
     const possibleMoves = game.chess.moves();
     const randomMove =
       possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
 
-    game.blackTimeLeft = Math.max(0, game.blackTimeLeft - elapsedSeconds);
+    game.blackTimeLeft = this.timeLeftForTurn(game);
 
     const moveResult = game.chess.move(randomMove);
 
     game.lastMoveTimestamp = Date.now();
+    this.armClock(gameId);
 
     return {
       moveDetails: moveResult as ChessMoveDetails,
@@ -330,6 +371,7 @@ export class GameService {
     }
     clearTimeout(game.disconnectTimeout);
     clearTimeout(game.cleanupTimeout);
+    clearTimeout(game.clockTimeout);
     this.games.delete(gameId);
   }
   markAsFinished(gameId: string) {
@@ -338,6 +380,8 @@ export class GameService {
       game.isFinished = true;
       clearTimeout(game.disconnectTimeout);
       game.disconnectTimeout = undefined;
+      clearTimeout(game.clockTimeout);
+      game.clockTimeout = undefined;
       game.cleanupTimeout = setTimeout(
         () => this.deleteGame(gameId),
         this.FINISHED_GAME_TTL,
