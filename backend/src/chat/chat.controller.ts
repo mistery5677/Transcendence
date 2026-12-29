@@ -1,6 +1,7 @@
 import type { AuthenticatedRequest } from 'src/auth/guard/auth.guard';
 import {
   Controller,
+  DefaultValuePipe,
   Get,
   Param,
   ParseIntPipe,
@@ -12,6 +13,8 @@ import { Request } from 'express';
 import { AuthGuard } from 'src/auth/guard/auth.guard';
 import { ChatService } from './chat.service';
 import { ActiveChatSummary } from './chat.types';
+
+const MAX_HISTORY_MESSAGES = 100;
 
 @Controller('chat')
 export class ChatController {
@@ -32,10 +35,12 @@ export class ChatController {
   async getHistory(
     @Param('friendId', ParseIntPipe) friendId: number,
     @Req() req: AuthenticatedRequest,
-    @Query('limit') limit?: string,
+    @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit: number,
   ) {
     const myUserId = Number(req.user.userId);
-    const maxMessages = limit ? Number(limit) : 50;
+    // Prisma's take with a negative number reads from the other end, and a
+    // huge one loads the whole conversation, so the limit is kept in range
+    const maxMessages = Math.min(Math.max(limit, 1), MAX_HISTORY_MESSAGES);
 
     const history = await this.chatService.getChatHistory(
       myUserId,
