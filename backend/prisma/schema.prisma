@@ -103,11 +103,11 @@ model MatchHistory {
 
     // Player A (White pieces)
     playerAId Int
-    playerA   user @relation("PlayerAMatches", fields: [playerAId], references: [id])
+    playerA   user @relation("PlayerAMatches", fields: [playerAId], references: [id], onDelete: Cascade)
 
     // Player B (Black pieces)
     playerBId Int
-    playerB   user @relation("PlayerBMatches", fields: [playerBId], references: [id])
+    playerB   user @relation("PlayerBMatches", fields: [playerBId], references: [id], onDelete: Cascade)
 
     // Result of the match (PLAYER_A_WINS | PLAYER_B_WINS | DRAW)
     result String
@@ -120,8 +120,8 @@ model FriendRequest {
     status     String   @default("PENDING") // PENDING, ACCEPTED, REJECTED
     createdAt  DateTime @default(now()) // Maybe this is not needed
 
-    sender   user @relation("sentRequests", fields: [senderId], references: [id])
-    receiver user @relation("receivedRequests", fields: [receiverId], references: [id])
+    sender   user @relation("sentRequests", fields: [senderId], references: [id], onDelete: Cascade)
+    receiver user @relation("receivedRequests", fields: [receiverId], references: [id], onDelete: Cascade)
 
     @@unique([senderId, receiverId]) // Garants that you only have one friend request from the same person
 }

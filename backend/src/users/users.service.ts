@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcryptjs from 'bcryptjs';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { RegisterDto } from 'src/auth/dto/register.dto';
 import { normalizeIdentity } from 'src/common/validation/normalize-identity';
@@ -211,8 +212,16 @@ export class UsersService {
         where: { id },
         omit: omitPassword,
       });
-    } catch {
-      throw new NotFoundException(`User with ID ${id} not found`);
+    } catch (error) {
+      // P2025: no record to delete. Anything else (e.g. a FK violation) is a
+      // real failure and must not be reported as "not found".
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException(`User with ID ${id} not found`);
+      }
+      throw error;
     }
   }
 
