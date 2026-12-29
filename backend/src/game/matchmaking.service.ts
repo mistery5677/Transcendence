@@ -50,23 +50,22 @@ export class MatchMakingService {
     this.tryCreateMatch();
   }
 
+  // Pairs players who chose the same time control, oldest waiting first. Any
+  // player can be matched, not only the one at the front of the queue.
   private tryCreateMatch() {
-    if (this.queue.length < 2) return;
+    for (let i = 0; i < this.queue.length; i++) {
+      const j = this.queue.findIndex(
+        (entry, index) => index > i && entry.time === this.queue[i].time,
+      );
+      if (j === -1) continue;
 
-    const first = this.queue[0];
-    const secondIndex = this.queue.findIndex(
-      (entry, index) => index > 0 && entry.time === first.time,
-    );
-
-    if (secondIndex === -1) return;
-
-    const player1 = this.queue.shift();
-    if (!player1) return;
-
-    const player2 = this.queue.splice(secondIndex - 1, 1)[0];
-    if (!player2) return;
-
-    this.createMatch(player1, player2);
+      const player1 = this.queue[i];
+      const player2 = this.queue[j];
+      this.queue.splice(j, 1);
+      this.queue.splice(i, 1);
+      this.createMatch(player1, player2);
+      i--;
+    }
   }
 
   private createMatch(player1: QueueEntry, player2: QueueEntry) {
