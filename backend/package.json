@@ -20,7 +20,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
-    "@nestjs-modules/mailer": "^2.3.7",
+    "@nestjs-modules/mailer": "^4.0.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.1",
@@ -39,7 +39,7 @@
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.4.0",
     "file-type": "^22.0.2",
-    "nodemailer": "^9.0.3",
+    "nodemailer": "^11.4.1",
     "pg": "^8.20.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
@@ -96,5 +96,12 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
+  },
+  "allowScripts": {
+    "prisma": true,
+    "@prisma/engines": true,
+    "unrs-resolver": true,
+    "@nestjs/core": false,
+    "@parcel/watcher": false
   }
 }
