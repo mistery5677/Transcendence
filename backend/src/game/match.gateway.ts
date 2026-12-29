@@ -14,6 +14,7 @@ import {
 } from '../notification/notification.service';
 import { TimeControl } from './interfaces/gameLogic.interface';
 import { UsersService } from 'src/users/users.service';
+import { GATEWAY_OPTIONS } from 'src/common/allowed-origins';
 
 interface SocketUser {
   userId: string;
@@ -36,7 +37,7 @@ interface BotGamePayload {
   level?: number;
 }
 
-@WebSocketGateway({ cors: true })
+@WebSocketGateway(GATEWAY_OPTIONS)
 export class MatchGateway {
   @WebSocketServer()
   server!: Server;

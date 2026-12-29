@@ -15,8 +15,9 @@ import { NotificationService } from '../notification/notification.service';
 import { MatchMakingService } from 'src/game/matchmaking.service';
 import { AuthenticatedSocket } from 'src/common/types/authenticated-socket.interface';
 import { SocketSessionsService } from 'src/socket-sessions/socket-sessions.service';
+import { GATEWAY_OPTIONS } from 'src/common/allowed-origins';
 
-@WebSocketGateway({ cors: true })
+@WebSocketGateway(GATEWAY_OPTIONS)
 export class PresenceGateway
   implements OnGatewayConnection, OnGatewayInit, OnGatewayDisconnect
 {

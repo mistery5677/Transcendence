@@ -18,6 +18,7 @@ import {
   RespondRematchDto,
   ServerToClientEvents,
 } from './dtos/gameEvents.dtos';
+import { GATEWAY_OPTIONS } from 'src/common/allowed-origins';
 
 interface SocketUser {
   userId: string;
@@ -30,7 +31,7 @@ interface AuthenticatedSocket extends Socket {
   };
 }
 
-@WebSocketGateway({ cors: true })
+@WebSocketGateway(GATEWAY_OPTIONS)
 export class GameGateway implements OnGatewayInit {
   @WebSocketServer()
   server!: Server<any, ServerToClientEvents>;

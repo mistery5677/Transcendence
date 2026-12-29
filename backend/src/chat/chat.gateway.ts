@@ -9,12 +9,13 @@ import { Server } from 'socket.io';
 import { GameService } from '../game/game.service';
 import { ChatService } from './chat.service';
 import type { AuthenticatedSocket } from 'src/common/types/authenticated-socket.interface';
+import { GATEWAY_OPTIONS } from 'src/common/allowed-origins';
 
 const MAX_MESSAGE_LENGTH = 500;
 // Only the most recent room messages are kept for players who reconnect
 const MAX_ROOM_HISTORY = 100;
 
-@WebSocketGateway({ cors: true })
+@WebSocketGateway(GATEWAY_OPTIONS)
 export class ChatGateway {
   @WebSocketServer() server?: Server;
 
